@@ -11,40 +11,153 @@
  *    teardown fix. See docs/oom-rootcause-2026-07-21.md.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { drain } from './utils/drain';
 
 const AGENT_URL = process.env.SOLENRICH_URL ?? 'https://api.solenrich.com';
 
-async function invoke(entrypointKey: string, input: Record<string, unknown>): Promise<string> {
-  const url = `${AGENT_URL}/entrypoints/${entrypointKey}/invoke`;
+export type McpFetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
-  const res = await fetch(url, {
+export interface McpInvokeContext {
+  fetcher?: McpFetcher;
+  baseUrl?: string;
+  headers?: Record<string, string>;
+  format?: 'llm' | 'json' | 'both';
+  /** Populated by invoke() when the underlying entrypoint returns a settlement receipt header. */
+  lastPaymentResponse?: string | null;
+}
+
+const invokeStorage = new AsyncLocalStorage<McpInvokeContext>();
+
+export function runWithMcpContext<T>(ctx: McpInvokeContext, fn: () => Promise<T>): Promise<T> {
+  return invokeStorage.run(ctx, fn);
+}
+
+export function decodeBase64Json(raw: string | null | undefined): Record<string, unknown> | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, 'base64').toString('utf8'));
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface McpPaymentRequiredDetails {
+  entrypointKey: string;
+  paymentRequiredHeader: string | null;
+  paymentRequired: Record<string, unknown> | null;
+  headers: Record<string, string>;
+}
+
+/**
+ * Thrown when an MCP tool call hits an x402 / MPP paywall without a valid payment.
+ * Carries the exact x402 challenge headers and decoded PaymentRequired payload so
+ * HTTP /mcp can return a real HTTP 402 for standard @x402/fetch clients, and
+ * MCP-native clients receive structuredContent with the accepts[] array.
+ */
+export class McpPaymentRequiredError extends Error {
+  readonly status = 402 as const;
+  readonly entrypointKey: string;
+  readonly paymentRequiredHeader: string | null;
+  readonly paymentRequired: Record<string, unknown> | null;
+  readonly headers: Record<string, string>;
+
+  constructor(message: string, details: McpPaymentRequiredDetails) {
+    super(message);
+    this.name = 'McpPaymentRequiredError';
+    this.entrypointKey = details.entrypointKey;
+    this.paymentRequiredHeader = details.paymentRequiredHeader;
+    this.paymentRequired = details.paymentRequired;
+    this.headers = details.headers;
+  }
+}
+
+const CHALLENGE_HEADERS = [
+  'payment-required',
+  'x-payment-required',
+  'payment-response',
+  'x-payment-response',
+  'www-authenticate',
+] as const;
+
+function formatAcceptLine(accept: Record<string, unknown>): string {
+  const rawAmt = accept.amount ?? accept.maxAmountRequired;
+  const usd = rawAmt != null && !Number.isNaN(Number(rawAmt))
+    ? `$${(Number(rawAmt) / 1_000_000).toFixed(4)} USDC`
+    : String(rawAmt ?? 'unknown');
+  return `- ${accept.network ?? 'unknown'}: ${usd} (${rawAmt ?? '?'} base units) → ${accept.payTo ?? '?'}`;
+}
+
+async function invoke(entrypointKey: string, input: Record<string, unknown>): Promise<string> {
+  const ctx = invokeStorage.getStore();
+  const fetcher = ctx?.fetcher ?? globalThis.fetch;
+  const baseUrl = (ctx?.baseUrl ?? AGENT_URL).replace(/\/$/, '');
+  const url = `${baseUrl}/entrypoints/${entrypointKey}/invoke`;
+
+  const headers: Record<string, string> = {};
+  if (ctx?.headers) {
+    for (const [k, v] of Object.entries(ctx.headers)) {
+      if (v) headers[k] = v;
+    }
+  }
+  headers['Content-Type'] = 'application/json';
+
+  const payloadInput = ctx?.format ? { ...input, format: ctx.format } : input;
+
+  const res = await fetcher(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ input }),
+    headers,
+    body: JSON.stringify({ input: payloadInput }),
   });
 
   if (res.status === 402) {
-    const paymentHeader = res.headers.get('Payment-Required');
-    let paymentInfo = '';
-    if (paymentHeader) {
-      try {
-        const decoded = JSON.parse(atob(paymentHeader));
-        const accept = decoded.accepts?.[0];
-        if (accept) {
-          paymentInfo = `\n\nPayment details:\n- Amount: ${accept.amount} USDC base units ($${(Number(accept.amount) / 1_000_000).toFixed(4)})\n- Network: ${accept.network}\n- Pay to: ${accept.payTo}`;
-        }
-      } catch { /* ignore decode errors */ }
+    const forwardHeaders: Record<string, string> = {};
+    for (const h of CHALLENGE_HEADERS) {
+      const val = res.headers.get(h);
+      if (val) forwardHeaders[h] = val;
     }
-    await drain(res);
-    throw new Error(`SolEnrich ${entrypointKey} requires x402 payment. This endpoint is pay-per-request via USDC on Solana.${paymentInfo}`);
+    const paymentRequiredHeader = res.headers.get('payment-required') ?? res.headers.get('x-payment-required');
+    let bodyObj: Record<string, unknown> | null = null;
+    try {
+      const text = await res.text();
+      if (text) {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed === 'object') bodyObj = parsed as Record<string, unknown>;
+      }
+    } catch {
+      /* ignore non-JSON 402 body */
+    }
+
+    const paymentRequired = decodeBase64Json(paymentRequiredHeader) ?? bodyObj;
+    const accepts = Array.isArray(paymentRequired?.accepts)
+      ? (paymentRequired.accepts as Array<Record<string, unknown>>)
+      : [];
+    const paymentInfo = accepts.length > 0
+      ? `\n\nPayment options (x402):\n${accepts.map(formatAcceptLine).join('\n')}`
+      : '';
+    const errReason = decodeBase64Json(forwardHeaders['payment-response'])?.errorReason;
+    const reasonNote = typeof errReason === 'string' && errReason ? ` (settlement refused: ${errReason})` : '';
+
+    throw new McpPaymentRequiredError(
+      `SolEnrich ${entrypointKey} requires x402 payment${reasonNote}. Retry with a Payment-Signature (or X-Payment) header, pass _meta["x402/payment"], or run the local stdio MCP server with SOLANA_PRIVATE_KEY.${paymentInfo}`,
+      {
+        entrypointKey,
+        paymentRequiredHeader,
+        paymentRequired,
+        headers: forwardHeaders,
+      },
+    );
   }
 
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`SolEnrich ${entrypointKey} returned ${res.status}: ${text}`);
+  }
+
+  if (ctx) {
+    ctx.lastPaymentResponse = res.headers.get('payment-response') ?? res.headers.get('x-payment-response');
   }
 
   const json = await res.json() as any;
@@ -849,7 +962,7 @@ export const MCP_TOOLS: McpToolDef[] = [
   },
 ];
 
-export function createSolEnrichMcpServer(): McpServer {
+export function createSolEnrichMcpServer(baseCtx?: McpInvokeContext): McpServer {
   const server = new McpServer({
     name: 'SolEnrich',
     version: '1.0.0',
@@ -863,9 +976,29 @@ export function createSolEnrichMcpServer(): McpServer {
         description: tool.description,
         inputSchema: tool.inputSchema,
       },
-      async (args: any) => ({
-        content: [{ type: 'text' as const, text: await tool.handler(args) }],
-      }),
+      async (args: any) => {
+        const callCtx: McpInvokeContext = { ...baseCtx, lastPaymentResponse: null };
+        try {
+          const text = await runWithMcpContext(callCtx, () => tool.handler(args));
+          const receipt = decodeBase64Json(callCtx.lastPaymentResponse);
+          return {
+            content: [{ type: 'text' as const, text }],
+            ...(receipt ? { _meta: { 'x402/payment-response': receipt } } : {}),
+          };
+        } catch (err) {
+          if (err instanceof McpPaymentRequiredError) {
+            return {
+              content: [{ type: 'text' as const, text: err.message }],
+              isError: true,
+              ...(err.paymentRequired ? { structuredContent: err.paymentRequired } : {}),
+            };
+          }
+          return {
+            content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }],
+            isError: true,
+          };
+        }
+      },
     );
   }
 

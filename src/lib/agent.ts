@@ -2001,16 +2001,34 @@ app.get("/agent-card-extended", (c) => {
 
 // --- MCP over HTTP (stateless JSON-RPC dispatcher) ---
 
-import { dispatchMcpRequest, MCP_PARSE_ERROR } from './mcp-http';
+import { dispatchMcpHttp, MCP_PARSE_ERROR } from './mcp-http';
 import { cors } from 'hono/cors';
 
 // CORS for MCP clients. Stateless mode only accepts POST (+ OPTIONS preflight);
 // GET/DELETE are advertised as unsupported so clients don't attempt them.
+// Allows x402 + MPP payment headers and exposes 402 challenge / receipt headers.
 app.use('/mcp', cors({
   origin: '*',
   allowMethods: ['POST', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'mcp-session-id', 'Last-Event-ID', 'mcp-protocol-version'],
-  exposeHeaders: ['mcp-session-id', 'mcp-protocol-version'],
+  allowHeaders: [
+    'Content-Type',
+    'mcp-session-id',
+    'Last-Event-ID',
+    'mcp-protocol-version',
+    'payment-signature',
+    'x-payment',
+    'authorization',
+    'x-mcp-payment-mode',
+    'access-control-expose-headers',
+  ],
+  exposeHeaders: [
+    'mcp-session-id',
+    'mcp-protocol-version',
+    'payment-required',
+    'x-payment-required',
+    'payment-response',
+    'x-payment-response',
+  ],
 }));
 
 // Stateless MCP endpoint — shared boot-time tool registry, zero per-request allocation.
@@ -2022,6 +2040,17 @@ app.use('/mcp', cors({
 // POST still retained ~1.5-2MB/request under Bun — directory crawlers (~1K POSTs/day)
 // rebuilt the sawtooth over ~3 days (observed 2026-08-02). The dispatcher allocates
 // nothing per request: tool schemas, JSON Schemas, and handlers are module-level.
+//
+// Tool calls dispatch in-process through `app.fetch` so x402, settle-first, MPP,
+// and metrics middleware run identically to direct `/entrypoints/{key}/invoke` calls.
+const MCP_FORWARD_HEADERS = [
+  'payment-signature',
+  'x-payment',
+  'authorization',
+  'user-agent',
+  'x-forwarded-for',
+] as const;
+
 app.post('/mcp', async (c) => {
   let body: unknown;
   try {
@@ -2029,9 +2058,30 @@ app.post('/mcp', async (c) => {
   } catch {
     return c.json(MCP_PARSE_ERROR, 400);
   }
-  const response = await dispatchMcpRequest(body);
-  if (response === null) return c.body(null, 202); // notification(s) only
-  return c.json(response);
+
+  const forwardedHeaders: Record<string, string> = {};
+  for (const name of MCP_FORWARD_HEADERS) {
+    const val = c.req.header(name);
+    if (val) forwardedHeaders[name] = val;
+  }
+  const paymentMode = c.req.header('x-mcp-payment-mode')?.toLowerCase() === 'jsonrpc'
+    ? 'jsonrpc'
+    : 'http';
+
+  const result = await dispatchMcpHttp(body, {
+    fetcher: (input, init) => Promise.resolve(app.fetch(new Request(input, init))),
+    baseUrl: 'https://api.solenrich.com',
+    headers: forwardedHeaders,
+    paymentMode,
+  });
+
+  if (result.headers) {
+    for (const [k, v] of Object.entries(result.headers)) {
+      c.header(k, v);
+    }
+  }
+  if (result.body === null) return c.body(null, 202); // notification(s) only
+  return c.json(result.body, result.status);
 });
 
 // Any other method (GET SSE probe, DELETE session-teardown) is meaningless in stateless
