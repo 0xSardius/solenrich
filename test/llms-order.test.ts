@@ -20,31 +20,34 @@ describe('endpoint suites', () => {
     expect(SUITE_ORDER.filter((k) => !ALL.includes(k))).toEqual([]);
   });
 
-  test('stonk suite is first and opens with the free catalog call; trenches is second', () => {
-    expect(ENDPOINT_SUITES[0].id).toBe('stonkfun');
-    expect(ENDPOINT_SUITES[0].keys[0]).toBe('stonk-pairs');
+  test('core pre-trade vetting is first (due-diligence), trenches is second, perps is third', () => {
+    expect(ENDPOINT_SUITES[0].id).toBe('core');
+    expect(ENDPOINT_SUITES[0].keys[0]).toBe('due-diligence');
     expect(ENDPOINT_SUITES[1].id).toBe('trenches');
+    expect(ENDPOINT_SUITES[2].id).toBe('perps');
   });
 });
 
 describe('llms.txt order', () => {
   const txt = buildLlmsTxt({ pricing: PRICING as Record<string, string>, free: FREE_ENDPOINTS, meta: ENDPOINT_META, suites: ENDPOINT_SUITES, baseAccepts: true });
 
-  test('lead paragraph names StonkFun, trenches, smart money, and perps, with the real counts', () => {
+  test('lead paragraph names core vetting, trenches, smart money, perps, and StonkFun, with the real counts', () => {
     const lead = txt.split('\n').find((l) => l.startsWith('> '))!;
-    for (const w of ['StonkFun', 'trenches', 'smart-money', 'perps', `${Object.keys(PRICING).length} paid endpoints`]) expect(lead).toContain(w);
+    for (const w of ['due-diligence', 'trenches', 'smart-money', 'perps', 'StonkFun', `${Object.keys(PRICING).length} paid endpoints`]) expect(lead).toContain(w);
   });
 
-  test('"Start here" precedes the first suite, and the first suite is StonkFun', () => {
+  test('"Start here" precedes the first suite, and the first suite is Core followed by Trenches', () => {
     const start = txt.indexOf('## Start here');
-    const stonk = txt.indexOf('## StonkFun reward coins');
+    const core = txt.indexOf('## Core wallet, token, and transaction intelligence');
     const trench = txt.indexOf('## Trenches');
+    const stonk = txt.indexOf('## StonkFun reward coins');
     expect(start).toBeGreaterThan(0);
-    expect(stonk).toBeGreaterThan(start);
-    expect(trench).toBeGreaterThan(stonk);
-    // The first endpoint link in the file is the stonk entry call.
+    expect(core).toBeGreaterThan(start);
+    expect(trench).toBeGreaterThan(core);
+    expect(stonk).toBeGreaterThan(trench);
+    // The first endpoint link in the file is the pre-trade due-diligence call.
     const firstLink = txt.match(/^- \[([a-z0-9-]+)\]\(/m)![1];
-    expect(firstLink).toBe('stonk-pairs');
+    expect(firstLink).toBe('due-diligence');
   });
 
   test('every endpoint is listed once with its price, and loop totals are computed from PRICING', () => {
@@ -66,6 +69,6 @@ describe('llms-full.txt order', () => {
     expect(headers.filter((h) => suiteTitles.includes(h))).toEqual(suiteTitles);
     expect(full).not.toContain('## Other');
     const firstSection = full.match(/^### ([a-z0-9-]+) — /m)![1];
-    expect(firstSection).toBe('stonk-pairs');
+    expect(firstSection).toBe('due-diligence');
   });
 });

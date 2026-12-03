@@ -32,25 +32,26 @@ export function buildLlmsTxt(i: LlmsTxtInput): string {
 
   return `# SolEnrich
 
-> ${SERVICE_TAGLINE} Before your agent trades, ask SolEnrich: is this token a rug, is the momentum real, is smart money in it, what will this size cost, is it time to sell. ${paid} paid endpoints and ${i.free.length} free, pay per call with USDC over x402 (Solana${i.baseAccepts ? ' or Base' : ''}) or by card via MPP/Stripe, no API key. Suites: StonkFun reward-coin intelligence (gem finder, payout status, yield, trade cost, launch intel), the memecoin trenches lifecycle (runner-scan → trenches-check → exit-signal), smart-money and whale tracking on Solana and Hyperliquid, cross-venue perps (Jupiter, Adrena, Flash, Phoenix, Hyperliquid, dYdX), and the core wallet, token, and transaction primitives. Every score is deterministic — no LLM runs inside SolEnrich, so a briefing costs the same as JSON and never hallucinates.
+> ${SERVICE_TAGLINE} Before your agent trades, ask SolEnrich: is this token a rug, is the momentum real, is smart money in it, what will this size cost, is it time to sell. ${paid} paid endpoints and ${i.free.length} free, pay per call with USDC over x402 (Solana${i.baseAccepts ? ' or Base' : ''}) or by card via MPP/Stripe, no API key. Suites: core pre-trade token and wallet vetting (due-diligence, slippage, risk flags), the memecoin trenches lifecycle (runner-scan → trenches-check → exit-signal), cross-venue perps (Jupiter, Adrena, Flash, Phoenix, Hyperliquid, dYdX), smart-money and whale tracking on Solana and Hyperliquid, and StonkFun reward-coin intelligence. Every score is deterministic — no LLM runs inside SolEnrich, so a briefing costs the same as JSON and never hallucinates.
 
 - Base URL: ${BASE}
 - Call: POST /entrypoints/{key}/invoke with a JSON body; \`format\`: json (default) | llm (briefing) | both
 - Payment: x402 (USDC on Solana${i.baseAccepts ? ' or Base' : ''}) or MPP/Stripe (fiat cards). A 402 lists price, networks, and every endpoint.
 - Discovery: GET /.well-known/x402, GET /openapi.json, GET /docs, GET /llms-full.txt (every input + methodology), GET /status (live health)
-- MCP: ${BASE}/mcp
+- MCP (paid over x402 / MPP): ${BASE}/mcp — unpaid tool calls return HTTP 402 with \`Payment-Required\` (standard \`@x402/fetch\` clients auto-pay), or pass \`params._meta["x402/payment"]\`. Local stdio (\`bun run mcp\`) auto-pays with spend caps.
 - Agent skill (Claude Code, Cursor, Codex): \`npx skills add 0xSardius/solenrich --skill solenrich\` — https://skills.sh/0xsardius/solenrich/solenrich
 - Provider: @0xSardius (https://x.com/0xSardius)
 
 ## Start here
 
-- **StonkFun trade, ${money(sum(stonkLoop))} end to end:** \`stonk-pairs\` (free, the quote catalog) → \`stonk-gems\` (${price('stonk-gems')}, ranked GEM/WATCH/NOISE) → \`stonk-quote\` (${price('stonk-quote')}, cost and payback at your size) → \`exit-signal\` (${price('exit-signal')}) while holding.
-- **Watch StonkFun coins you hold:** \`stonk-alerts\` (${price('stonk-alerts')}, up to 25 coins per call: payout landed or stale, stopped trading, holders, rewards since your last check) — poll it hourly and pass \`checked_at\` back as \`since\`; \`stonk-yield-batch\` (${price('stonk-yield-batch')}) for their yields in one call.
+- **Pre-trade token check (${price('due-diligence')} or ${price('enrich-token-light')} light):** \`due-diligence\` (${price('due-diligence')}, SAFE/CAUTION/RISKY verdict, holders, whales, risk flags) or \`enrich-token-light\` (${price('enrich-token-light')}, price, liquidity, slippage at 4 sizes).
 - **Fresh memecoin, ${money(sum(trenchEntry))} to enter, then ${price('exit-signal')} per exit check:** \`runner-scan\` (${price('runner-scan')}) → \`trenches-check\` on one mint (${price('trenches-check')}) → \`due-diligence\` (${price('due-diligence')}) → \`exit-signal\` (${price('exit-signal')}).
-- **Best perps venue at my size:** \`perps-venue-comparison\` (${price('perps-venue-comparison')}).
+- **Best perps venue at my size:** \`perps-venue-comparison\` (${price('perps-venue-comparison')}) or \`xstock-basis\` (${price('xstock-basis')}).
+- **AudaceFi league swap check:** \`audace-intent-check\` (${price('audace-intent-check')}, PROCEED/REDUCE/HOLD with reason codes).
+- **StonkFun trade, ${money(sum(stonkLoop))} end to end:** \`stonk-pairs\` (free) → \`stonk-gems\` (${price('stonk-gems')}) → \`stonk-quote\` (${price('stonk-quote')}) → \`exit-signal\` (${price('exit-signal')}); watch holdings with \`stonk-alerts\` (${price('stonk-alerts')}).
 - **A question in plain English:** \`query\` (${price('query')}) routes it to the right enrichers.
 
-Every response carries \`next_steps\` naming the next call and \`caveats\` naming any leg that degraded.
+Responses include \`caveats\` (or \`data_quality\`) naming any upstream leg that degraded; StonkFun responses also include \`next_steps\`.
 
 ${suites}
 ## Networks

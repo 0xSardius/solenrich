@@ -282,7 +282,9 @@ Data calls are paid (x402, USDC on Solana or Base); the agent needs a wallet wit
 
 ## MCP Server
 
-SolEnrich exposes an MCP endpoint for Claude Desktop, Claude Code, and Cursor. **No install required:**
+SolEnrich exposes **51 tools** over MCP (every endpoint has a matching tool; wallet/token light+full variants fold into `depth`/`include_holders` toggles). Both remote and local paid paths are supported — see [`mcp/README.md`](mcp/README.md) for all env vars.
+
+**Remote Streamable HTTP (directly payable over x402 / MPP):**
 
 ```json
 {
@@ -295,7 +297,29 @@ SolEnrich exposes an MCP endpoint for Claude Desktop, Claude Code, and Cursor. *
 }
 ```
 
-51 tools — every endpoint is exposed as an MCP tool (wallet/token light+full variants fold into `depth`/`include_holders` toggles). Highlights: `enrich_wallet`, `enrich_token`, `due_diligence`, `whale_watch`, `perps_cross_venue_funding`, `trending_signals`, `smart_money_flow`, `check_alerts`.
+Unpaid paid-tool calls return HTTP 402 with `Payment-Required` + `structuredContent`, so standard `@x402/fetch` clients auto-pay; MCP-native clients can pass `params._meta["x402/payment"]` and `params._meta["solenrich/format"]`.
+
+**Local stdio with auto-pay + spend caps (Claude Desktop, Claude Code, Cursor):**
+
+```json
+{
+  "mcpServers": {
+    "solenrich": {
+      "command": "bun",
+      "args": ["run", "mcp/server.ts"],
+      "cwd": "/path/to/solenrich",
+      "env": {
+        "SOLANA_PRIVATE_KEY": "<base58-or-64-byte-json>",
+        "SOLANA_RPC_URL": "https://mainnet.helius-rpc.com/?api-key=<key>",
+        "SOLENRICH_MAX_USD_PER_CALL": "0.25",
+        "SOLENRICH_MAX_USD_PER_HOUR": "1.00"
+      }
+    }
+  }
+}
+```
+
+Highlights: `due_diligence`, `enrich_token`, `enrich_wallet`, `runner_scan`, `trenches_check`, `exit_signal`, `audace_intent_check`, `perps_cross_venue_funding`, `whale_watch`, `smart_money_flow`.
 
 ## Free Demo
 

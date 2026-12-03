@@ -1714,119 +1714,65 @@ the current leg, not to the move."</div>
 
       <!-- Suites follow src/lib/suites.ts (order and membership); test/landing-suites.test.ts checks it. -->
       <div class="suites">
-        <details class="suite" id="suite-stonkfun" open>
+        <details class="suite" id="suite-core" open>
           <summary class="suite-summary">
-            <h3 class="suite-title">StonkFun reward coins</h3>
-            <span class="suite-meta">12 calls</span>
+            <h3 class="suite-title">Core wallet, token, and transaction intelligence</h3>
+            <span class="suite-meta">6 calls</span>
           </summary>
-          <p class="suite-blurb">Token-2022 coins paired to xStocks, pre-stocks, ZEC and other quote assets; a transfer tax pays holders in the quote. Find, cost, and time a stonk trade, or decide what to launch.</p>
+          <p class="suite-blurb">The primitives every other suite composes: token safety and slippage, wallet risk and bot flags, parsed transactions.</p>
           <div class="endpoint-grid">
             <div class="endpoint-card reveal">
               <div class="endpoint-header">
-                <span class="endpoint-name">stonk-pairs</span>
-                <span class="endpoint-price">free</span>
+                <span class="endpoint-name">due-diligence</span>
+                <span class="endpoint-price">$0.020</span>
               </div>
-              <p class="endpoint-desc">Every quote asset a StonkFun launch can pair against &mdash; xStocks, pre-stocks, currencies, custom mints &mdash; with a normalized category and an <code>is_agent_launchable</code> flag. No payment. Call it first if you launch; a launch quote mint must be one of these.</p>
-              <div class="tag-row"><span class="tag">stonkfun</span><span class="tag">free</span></div>
+              <p class="endpoint-desc">Comprehensive research: security, holder concentration, whale flows, detailed risk factors. SAFE / CAUTION / RISKY verdict.</p>
+              <div class="tag-row"><span class="tag premium">premium</span><span class="tag">token</span></div>
             </div>
 
             <div class="endpoint-card reveal">
               <div class="endpoint-header">
-                <span class="endpoint-name">stonk-gems</span>
-                <span class="endpoint-price">$0.03</span>
+                <span class="endpoint-name">enrich-token-light</span>
+                <span class="endpoint-price">$0.002</span>
               </div>
-              <p class="endpoint-desc">&ldquo;What is alive on StonkFun right now?&rdquo; Ranks every reward coin 0&ndash;100 on a holder payout in the last hours, holders, a market cap with room to move, real turnover, momentum that has not gone parabolic, and a quote asset traders actually use. GEM / WATCH / NOISE with plain reasons and warnings per coin, and the round-trip tax cost the trade must clear. It shortlists live coins; it does not forecast price, so check who launched it (stonk-creator) and what the trade costs (stonk-quote). Answers in milliseconds.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">gems</span></div>
+              <p class="endpoint-desc">Price, market cap, liquidity assessment, holder concentration, risk flags.</p>
+              <div class="tag-row"><span class="tag">core</span><span class="tag">token</span></div>
             </div>
 
             <div class="endpoint-card reveal">
               <div class="endpoint-header">
-                <span class="endpoint-name">stonk-screener</span>
-                <span class="endpoint-price">$0.01</span>
+                <span class="endpoint-name">enrich-token-full</span>
+                <span class="endpoint-price">$0.004</span>
               </div>
-              <p class="endpoint-desc">&ldquo;Which coins on NVDAX paid holders today?&rdquo; in one call. Every StonkFun reward coin, ingested every ten minutes and served from memory. Each row carries its payout status, a live flag (traded <em>and</em> paid in the last 24h), and the round-trip tax cost. Filter by quote, category, holders, age, volume, market cap, paying-only, live-only; sort by volume, last payout, holders, 24h change, or yield. Answers in milliseconds.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">screener</span></div>
+              <p class="endpoint-desc">Full token analysis with top 20 holders, concentration metrics (top 1/5/10%), and rug-pull detection.</p>
+              <div class="tag-row"><span class="tag">core</span><span class="tag">token</span></div>
             </div>
 
             <div class="endpoint-card reveal">
               <div class="endpoint-header">
-                <span class="endpoint-name">stonk-reward-risk</span>
+                <span class="endpoint-name">enrich-wallet-light</span>
+                <span class="endpoint-price">$0.002</span>
+              </div>
+              <p class="endpoint-desc">SOL balance, token holdings, NFT breakdown (collected vs airdropped vs spam), behavioral labels (automated activity detection), risk score with risk level.</p>
+              <div class="tag-row"><span class="tag">core</span><span class="tag">wallet</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">enrich-wallet-full</span>
                 <span class="endpoint-price">$0.005</span>
               </div>
-              <p class="endpoint-desc">StonkFun reward coins pay holders a transfer tax in the quote asset &mdash; NVDAX, SPYX, ZEC, whatever the coin is paired to. Holders either get paid or they don&rsquo;t, and this answers which: PAYING, STALE, NEVER, or NOT_REWARD, with hours since the last payout. Then the trading cost (a 300 bps tax is 6% per round trip before slippage) and a health score read from the chain: rate, cap, who can withdraw it, whether it can change, distributions, holders, concentration, age.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">reward coins</span></div>
+              <p class="endpoint-desc">Full profile with DeFi positions, connected wallets, transaction history, per-collection NFT breakdown, and risk level.</p>
+              <div class="tag-row"><span class="tag">core</span><span class="tag">wallet</span></div>
             </div>
 
             <div class="endpoint-card reveal">
               <div class="endpoint-header">
-                <span class="endpoint-name">stonk-yield</span>
-                <span class="endpoint-price">$0.005</span>
+                <span class="endpoint-name">parse-transaction</span>
+                <span class="endpoint-price">$0.001</span>
               </div>
-              <p class="endpoint-desc">What does holding this coin actually pay? Trailing 7d / 30d / lifetime yield: rewards distributed in the quote asset, priced in USD, over average market cap. Annualized only with an explicit caution flag when the window is under seven days. Spells out the exposure &mdash; a holder is long the coin <em>and</em> its quote asset, and every reward accrues in that asset.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">holder yield</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">stonk-yield-batch</span>
-                <span class="endpoint-price">$0.05</span>
-              </div>
-              <p class="endpoint-desc">The same holder yield for up to 25 coins in one call. Pass the mints, or the screener filters (&ldquo;paying NVDAX coins under $1M&rdquo;), and get 7d / 30d / lifetime yield per coin with the reward asset, market cap, holders, and last payout. Served from memory in milliseconds, and cheaper than a screener call plus one yield call per coin.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">holder yield</span><span class="tag">batch</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">stonk-alerts</span>
-                <span class="endpoint-price">$0.02</span>
-              </div>
-              <p class="endpoint-desc">&ldquo;Did my coins pay today?&rdquo; For up to 25 coins, what changed since your last check: a payout landed, a payout went stale, a coin stopped trading, holders moved, and how much each coin paid holders since then. Plus the payout status of each coin now. Answers in milliseconds, built to be polled every hour.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">alerts</span><span class="tag">watchlist</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">stonk-quote</span>
-                <span class="endpoint-price">$0.005</span>
-              </div>
-              <p class="endpoint-desc">What does this trade cost, and does the coin pay it back? One size in, one answer out: entry and exit cost with the transfer tax and price impact at that size, the round trip and the price move that breaks even, your share of every payout with a dust warning, and the payout you can expect over the hold from real yield history. PAYS, MARGINAL, or COSTS, with how many days of payouts cover the trip. No swap.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">trade cost</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">stonk-creator</span>
-                <span class="endpoint-price">$0.01</span>
-              </div>
-              <p class="endpoint-desc">Who launched this coin, and do their coins survive? Two in three StonkFun launches come from creators who launch again the same day. Pass a creator or a coin: established, mixed, serial launcher, or new, with launches per day, the share of their coins past day 3 that still trade (19% for one-time creators, 5% for serial launchers), and their living coins.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">creator</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">stonk-market-pulse</span>
-                <span class="endpoint-price">$0.005</span>
-              </div>
-              <p class="endpoint-desc">Is the StonkFun market rising or falling right now? Risk on, neutral, or risk off from the share of live coins up today and the median move, next to the volume-weighted move (are the big coins and the typical coin going the same way?), launches per day, holder revenue this week vs last, and the strongest and weakest quote shelves. Check it before any entry.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">market</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">stonk-launch-intel</span>
-                <span class="endpoint-price">$0.02</span>
-              </div>
-              <p class="endpoint-desc">What to launch, and against what. Per quote asset: how many coins launched this week, how many still trade, how many paid holders today, survival past day three, median holders, 100 vs 300 bps tax mix with trading and paying rates for each, crowding, and a demand score. Measured 2026-09-06: quote choice moves the odds more than anything else &mdash; 87% of ZEC-paired coins traded today against 25% for the most-launched xStock quote. Plain recommendations on top.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">launch</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">stonk-launch-preflight</span>
-                <span class="endpoint-price">$0.25</span>
-              </div>
-              <p class="endpoint-desc">For agents that launch coins through StonkFun by building the Raydium LaunchLab transaction themselves. A pool is adopted only if every curve parameter matches exactly; one typo and the tax goes to nobody. Pass the unsigned transaction and get a diff against the published shape: GlobalConfig, platform id per mode, curve, supply, raise, 6-decimal Token-2022 mint, curve-rule account last, and the transfer fee &mdash; including Raydium&rsquo;s <code>transferFeeBasePoints</code> / <code>maxinumFee</code> spelling. Each mismatch comes with a fix. <code>stonk-pairs</code> (free) lists what you can pair against.</p>
-              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">launch</span></div>
+              <p class="endpoint-desc">Type detection, protocol identification, transfer details, fee breakdown.</p>
+              <div class="tag-row"><span class="tag">core</span><span class="tag">transaction</span></div>
             </div>
           </div>
         </details>
@@ -1903,60 +1849,6 @@ the current leg, not to the move."</div>
           </div>
         </details>
 
-        <details class="suite" id="suite-smart-money" open>
-          <summary class="suite-summary">
-            <h3 class="suite-title">Smart money and whales</h3>
-            <span class="suite-meta">5 calls</span>
-          </summary>
-          <p class="suite-blurb">Proven-winner wallets and large holders: where they move on Solana spot and on Hyperliquid perps.</p>
-          <div class="endpoint-grid">
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">smart-money-flow</span>
-                <span class="endpoint-price">$0.100</span>
-              </div>
-              <p class="endpoint-desc">Three-phase pipeline: scores wallets via copy-trade win rates, filters to qualifying winners, surfaces accumulated tokens + cluster relationships. Highest-margin endpoint — composed across copy-trade-signals + whale-watch + wallet-graph.</p>
-              <div class="tag-row"><span class="tag">orchestration</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">copy-trade-signals</span>
-                <span class="endpoint-price">$0.010</span>
-              </div>
-              <p class="endpoint-desc">Sharpe ratio, Sortino, max drawdown, profit factor, win rate. Separates skilled traders from lucky ones.</p>
-              <div class="tag-row"><span class="tag premium">premium</span><span class="tag">wallet</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">whale-watch</span>
-                <span class="endpoint-price">$0.008</span>
-              </div>
-              <p class="endpoint-desc">Top holders with balances and % supply. Buy/sell volume tracking. Accumulation vs distribution signals.</p>
-              <div class="tag-row"><span class="tag premium">premium</span><span class="tag">token</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">hyperliquid-smart-money</span>
-                <span class="endpoint-price">$0.05</span>
-              </div>
-              <p class="endpoint-desc">Where consistent Hyperliquid traders are positioned. Scans the leaderboard, removes market makers, HFT, dust and mega accounts, keeps traders with positive week and month PnL, then reports per-coin consensus: long and short counts, net notional, bias, conviction, and the top traders behind it. A positioning signal, not a trade.</p>
-              <div class="tag-row"><span class="tag">perps</span><span class="tag">smart money</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">hyperliquid-trader-profile</span>
-                <span class="endpoint-price">$0.012</span>
-              </div>
-              <p class="endpoint-desc">Live perp positions for one Hyperliquid address: coin, side, leverage, notional, entry, unrealized PnL, distance to liquidation, and risk flags. Plus account value, directional bias, and realized and unrealized PnL over week, month and all time.</p>
-              <div class="tag-row"><span class="tag">perps</span><span class="tag">wallet</span></div>
-            </div>
-          </div>
-        </details>
-
         <details class="suite" id="suite-perps" open>
           <summary class="suite-summary">
             <h3 class="suite-title">Perps (Jupiter, Adrena, Flash, Phoenix, Hyperliquid, dYdX)</h3>
@@ -2029,65 +1921,56 @@ the current leg, not to the move."</div>
           </div>
         </details>
 
-        <details class="suite" id="suite-core" open>
+        <details class="suite" id="suite-smart-money" open>
           <summary class="suite-summary">
-            <h3 class="suite-title">Core wallet, token, and transaction intelligence</h3>
-            <span class="suite-meta">6 calls</span>
+            <h3 class="suite-title">Smart money and whales</h3>
+            <span class="suite-meta">5 calls</span>
           </summary>
-          <p class="suite-blurb">The primitives every other suite composes: token safety and slippage, wallet risk and bot flags, parsed transactions.</p>
+          <p class="suite-blurb">Proven-winner wallets and large holders: where they move on Solana spot and on Hyperliquid perps.</p>
           <div class="endpoint-grid">
             <div class="endpoint-card reveal">
               <div class="endpoint-header">
-                <span class="endpoint-name">due-diligence</span>
-                <span class="endpoint-price">$0.020</span>
+                <span class="endpoint-name">smart-money-flow</span>
+                <span class="endpoint-price">$0.100</span>
               </div>
-              <p class="endpoint-desc">Comprehensive research: security, holder concentration, whale flows, detailed risk factors. SAFE / CAUTION / RISKY verdict.</p>
+              <p class="endpoint-desc">Three-phase pipeline: scores wallets via copy-trade win rates, filters to qualifying winners, surfaces accumulated tokens + cluster relationships. Highest-margin endpoint — composed across copy-trade-signals + whale-watch + wallet-graph.</p>
+              <div class="tag-row"><span class="tag">orchestration</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">copy-trade-signals</span>
+                <span class="endpoint-price">$0.010</span>
+              </div>
+              <p class="endpoint-desc">Sharpe ratio, Sortino, max drawdown, profit factor, win rate. Separates skilled traders from lucky ones.</p>
+              <div class="tag-row"><span class="tag premium">premium</span><span class="tag">wallet</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">whale-watch</span>
+                <span class="endpoint-price">$0.008</span>
+              </div>
+              <p class="endpoint-desc">Top holders with balances and % supply. Buy/sell volume tracking. Accumulation vs distribution signals.</p>
               <div class="tag-row"><span class="tag premium">premium</span><span class="tag">token</span></div>
             </div>
 
             <div class="endpoint-card reveal">
               <div class="endpoint-header">
-                <span class="endpoint-name">enrich-token-light</span>
-                <span class="endpoint-price">$0.002</span>
+                <span class="endpoint-name">hyperliquid-smart-money</span>
+                <span class="endpoint-price">$0.05</span>
               </div>
-              <p class="endpoint-desc">Price, market cap, liquidity assessment, holder concentration, risk flags.</p>
-              <div class="tag-row"><span class="tag">core</span><span class="tag">token</span></div>
+              <p class="endpoint-desc">Where consistent Hyperliquid traders are positioned. Scans the leaderboard, removes market makers, HFT, dust and mega accounts, keeps traders with positive week and month PnL, then reports per-coin consensus: long and short counts, net notional, bias, conviction, and the top traders behind it. A positioning signal, not a trade.</p>
+              <div class="tag-row"><span class="tag">perps</span><span class="tag">smart money</span></div>
             </div>
 
             <div class="endpoint-card reveal">
               <div class="endpoint-header">
-                <span class="endpoint-name">enrich-token-full</span>
-                <span class="endpoint-price">$0.004</span>
+                <span class="endpoint-name">hyperliquid-trader-profile</span>
+                <span class="endpoint-price">$0.012</span>
               </div>
-              <p class="endpoint-desc">Full token analysis with top 20 holders, concentration metrics (top 1/5/10%), and rug-pull detection.</p>
-              <div class="tag-row"><span class="tag">core</span><span class="tag">token</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">enrich-wallet-light</span>
-                <span class="endpoint-price">$0.002</span>
-              </div>
-              <p class="endpoint-desc">SOL balance, token holdings, NFT breakdown (collected vs airdropped vs spam), behavioral labels (automated activity detection), risk score with risk level.</p>
-              <div class="tag-row"><span class="tag">core</span><span class="tag">wallet</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">enrich-wallet-full</span>
-                <span class="endpoint-price">$0.005</span>
-              </div>
-              <p class="endpoint-desc">Full profile with DeFi positions, connected wallets, transaction history, per-collection NFT breakdown, and risk level.</p>
-              <div class="tag-row"><span class="tag">core</span><span class="tag">wallet</span></div>
-            </div>
-
-            <div class="endpoint-card reveal">
-              <div class="endpoint-header">
-                <span class="endpoint-name">parse-transaction</span>
-                <span class="endpoint-price">$0.001</span>
-              </div>
-              <p class="endpoint-desc">Type detection, protocol identification, transfer details, fee breakdown.</p>
-              <div class="tag-row"><span class="tag">core</span><span class="tag">transaction</span></div>
+              <p class="endpoint-desc">Live perp positions for one Hyperliquid address: coin, side, leverage, notional, entry, unrealized PnL, distance to liquidation, and risk flags. Plus account value, directional bias, and realized and unrealized PnL over week, month and all time.</p>
+              <div class="tag-row"><span class="tag">perps</span><span class="tag">wallet</span></div>
             </div>
           </div>
         </details>
@@ -2250,6 +2133,123 @@ the current leg, not to the move."</div>
               </div>
               <p class="endpoint-desc">Are two wallets the same owner? Verdict and confidence from direct transfers, first funders, the new wallet's age and x402 history. For checking a payout-wallet change.</p>
               <div class="tag-row"><span class="tag premium">new</span><span class="tag">wallet</span><span class="tag">x402 trust</span></div>
+            </div>
+          </div>
+        </details>
+
+        <details class="suite" id="suite-stonkfun" open>
+          <summary class="suite-summary">
+            <h3 class="suite-title">StonkFun reward coins</h3>
+            <span class="suite-meta">12 calls</span>
+          </summary>
+          <p class="suite-blurb">Token-2022 coins paired to xStocks, pre-stocks, ZEC and other quote assets; a transfer tax pays holders in the quote. Find, cost, and time a stonk trade, or decide what to launch.</p>
+          <div class="endpoint-grid">
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-pairs</span>
+                <span class="endpoint-price">free</span>
+              </div>
+              <p class="endpoint-desc">Every quote asset a StonkFun launch can pair against &mdash; xStocks, pre-stocks, currencies, custom mints &mdash; with a normalized category and an <code>is_agent_launchable</code> flag. No payment. Call it first if you launch; a launch quote mint must be one of these.</p>
+              <div class="tag-row"><span class="tag">stonkfun</span><span class="tag">free</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-gems</span>
+                <span class="endpoint-price">$0.03</span>
+              </div>
+              <p class="endpoint-desc">&ldquo;What is alive on StonkFun right now?&rdquo; Ranks every reward coin 0&ndash;100 on a holder payout in the last hours, holders, a market cap with room to move, real turnover, momentum that has not gone parabolic, and a quote asset traders actually use. GEM / WATCH / NOISE with plain reasons and warnings per coin, and the round-trip tax cost the trade must clear. It shortlists live coins; it does not forecast price, so check who launched it (stonk-creator) and what the trade costs (stonk-quote). Answers in milliseconds.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">gems</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-screener</span>
+                <span class="endpoint-price">$0.01</span>
+              </div>
+              <p class="endpoint-desc">&ldquo;Which coins on NVDAX paid holders today?&rdquo; in one call. Every StonkFun reward coin, ingested every ten minutes and served from memory. Each row carries its payout status, a live flag (traded <em>and</em> paid in the last 24h), and the round-trip tax cost. Filter by quote, category, holders, age, volume, market cap, paying-only, live-only; sort by volume, last payout, holders, 24h change, or yield. Answers in milliseconds.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">screener</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-reward-risk</span>
+                <span class="endpoint-price">$0.005</span>
+              </div>
+              <p class="endpoint-desc">StonkFun reward coins pay holders a transfer tax in the quote asset &mdash; NVDAX, SPYX, ZEC, whatever the coin is paired to. Holders either get paid or they don&rsquo;t, and this answers which: PAYING, STALE, NEVER, or NOT_REWARD, with hours since the last payout. Then the trading cost (a 300 bps tax is 6% per round trip before slippage) and a health score read from the chain: rate, cap, who can withdraw it, whether it can change, distributions, holders, concentration, age.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">reward coins</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-yield</span>
+                <span class="endpoint-price">$0.005</span>
+              </div>
+              <p class="endpoint-desc">What does holding this coin actually pay? Trailing 7d / 30d / lifetime yield: rewards distributed in the quote asset, priced in USD, over average market cap. Annualized only with an explicit caution flag when the window is under seven days. Spells out the exposure &mdash; a holder is long the coin <em>and</em> its quote asset, and every reward accrues in that asset.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">holder yield</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-yield-batch</span>
+                <span class="endpoint-price">$0.05</span>
+              </div>
+              <p class="endpoint-desc">The same holder yield for up to 25 coins in one call. Pass the mints, or the screener filters (&ldquo;paying NVDAX coins under $1M&rdquo;), and get 7d / 30d / lifetime yield per coin with the reward asset, market cap, holders, and last payout. Served from memory in milliseconds, and cheaper than a screener call plus one yield call per coin.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">holder yield</span><span class="tag">batch</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-alerts</span>
+                <span class="endpoint-price">$0.02</span>
+              </div>
+              <p class="endpoint-desc">&ldquo;Did my coins pay today?&rdquo; For up to 25 coins, what changed since your last check: a payout landed, a payout went stale, a coin stopped trading, holders moved, and how much each coin paid holders since then. Plus the payout status of each coin now. Answers in milliseconds, built to be polled every hour.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">alerts</span><span class="tag">watchlist</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-quote</span>
+                <span class="endpoint-price">$0.005</span>
+              </div>
+              <p class="endpoint-desc">What does this trade cost, and does the coin pay it back? One size in, one answer out: entry and exit cost with the transfer tax and price impact at that size, the round trip and the price move that breaks even, your share of every payout with a dust warning, and the payout you can expect over the hold from real yield history. PAYS, MARGINAL, or COSTS, with how many days of payouts cover the trip. No swap.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">trade cost</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-creator</span>
+                <span class="endpoint-price">$0.01</span>
+              </div>
+              <p class="endpoint-desc">Who launched this coin, and do their coins survive? Two in three StonkFun launches come from creators who launch again the same day. Pass a creator or a coin: established, mixed, serial launcher, or new, with launches per day, the share of their coins past day 3 that still trade (19% for one-time creators, 5% for serial launchers), and their living coins.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">creator</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-market-pulse</span>
+                <span class="endpoint-price">$0.005</span>
+              </div>
+              <p class="endpoint-desc">Is the StonkFun market rising or falling right now? Risk on, neutral, or risk off from the share of live coins up today and the median move, next to the volume-weighted move (are the big coins and the typical coin going the same way?), launches per day, holder revenue this week vs last, and the strongest and weakest quote shelves. Check it before any entry.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">market</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-launch-intel</span>
+                <span class="endpoint-price">$0.02</span>
+              </div>
+              <p class="endpoint-desc">What to launch, and against what. Per quote asset: how many coins launched this week, how many still trade, how many paid holders today, survival past day three, median holders, 100 vs 300 bps tax mix with trading and paying rates for each, crowding, and a demand score. Measured 2026-09-06: quote choice moves the odds more than anything else &mdash; 87% of ZEC-paired coins traded today against 25% for the most-launched xStock quote. Plain recommendations on top.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">launch</span></div>
+            </div>
+
+            <div class="endpoint-card reveal">
+              <div class="endpoint-header">
+                <span class="endpoint-name">stonk-launch-preflight</span>
+                <span class="endpoint-price">$0.25</span>
+              </div>
+              <p class="endpoint-desc">For agents that launch coins through StonkFun by building the Raydium LaunchLab transaction themselves. A pool is adopted only if every curve parameter matches exactly; one typo and the tax goes to nobody. Pass the unsigned transaction and get a diff against the published shape: GlobalConfig, platform id per mode, curve, supply, raise, 6-decimal Token-2022 mint, curve-rule account last, and the transfer fee &mdash; including Raydium&rsquo;s <code>transferFeeBasePoints</code> / <code>maxinumFee</code> spelling. Each mismatch comes with a fix. <code>stonk-pairs</code> (free) lists what you can pair against.</p>
+              <div class="tag-row"><span class="tag" style="background: rgba(20, 241, 149, 0.08); color: var(--sol-blue); border-color: rgba(20, 241, 149, 0.15);">new</span><span class="tag">stonkfun</span><span class="tag">launch</span></div>
             </div>
           </div>
         </details>
@@ -2559,45 +2559,53 @@ Well-distributed supply.</span></div>
   <section class="mcp-section">
     <div class="container">
       <div class="reveal">
-        <div class="section-label">MCP Integration</div>
-        <h2 class="section-title">Works with Claude Desktop &amp; Cursor</h2>
+        <div class="section-label">Paid MCP</div>
+        <h2 class="section-title">Works with Claude Desktop, Claude Code &amp; Cursor</h2>
       </div>
 
       <div class="mcp-layout reveal">
         <div class="mcp-info">
-          <h3>Zero-install setup</h3>
+          <h3>Pay per tool call over x402</h3>
           <p>
-            SolEnrich exposes an MCP endpoint that works with Claude Desktop, Claude Code, and Cursor.
-            No cloning, no dependencies. Just paste the URL.
+            Point any x402-capable MCP client at <code>https://api.solenrich.com/mcp</code> — unpaid calls return
+            HTTP 402 with <code>Payment-Required</code> so standard clients settle in USDC on Solana or Base
+            automatically (or pass <code>_meta["x402/payment"]</code>).
           </p>
           <p style="color: var(--text-muted); font-size: 13px;">
-            51 tools available — every paid endpoint has a matching MCP tool, from wallet
-            profiling and due diligence to the trenches suite and the full perps stack.
+            Using Claude Desktop, Claude Code, or Cursor? Run the local stdio payer on the right with a wallet key and
+            hard per-call / hourly USDC spend caps. 51 tools available — every endpoint has a matching MCP tool.
           </p>
           <div class="mcp-tools">
-            <span class="mcp-tool-tag">enrich_wallet</span>
             <span class="mcp-tool-tag">due_diligence</span>
+            <span class="mcp-tool-tag">enrich_token</span>
+            <span class="mcp-tool-tag">enrich_wallet</span>
             <span class="mcp-tool-tag">runner_scan</span>
             <span class="mcp-tool-tag">trenches_check</span>
             <span class="mcp-tool-tag">exit_signal</span>
-            <span class="mcp-tool-tag">whale_watch</span>
-            <span class="mcp-tool-tag">perps_cross_venue</span>
+            <span class="mcp-tool-tag">perps_cross_venue_funding</span>
             <span class="mcp-tool-tag">+44 more</span>
           </div>
         </div>
 
         <div class="format-code-block">
           <div class="format-code-header">
-            <span class="format-code-label">claude_desktop_config.json</span>
+            <span class="format-code-label">Paid MCP — local stdio (with spend caps) or remote URL</span>
           </div>
           <div class="format-code-body"><span class="dim">{</span>
   <span class="key">"mcpServers"</span>: {
     <span class="key">"solenrich"</span>: {
-      <span class="key">"type"</span>: <span class="str">"streamable-http"</span>,
-      <span class="key">"url"</span>: <span class="str">"https://api.solenrich.com/mcp"</span>
+      <span class="key">"command"</span>: <span class="str">"bun"</span>,
+      <span class="key">"args"</span>: [<span class="str">"run"</span>, <span class="str">"mcp/server.ts"</span>],
+      <span class="key">"cwd"</span>: <span class="str">"/path/to/solenrich"</span>,
+      <span class="key">"env"</span>: {
+        <span class="key">"SOLANA_PRIVATE_KEY"</span>: <span class="str">"&lt;base58-or-json-key&gt;"</span>,
+        <span class="key">"SOLENRICH_MAX_USD_PER_HOUR"</span>: <span class="str">"1.00"</span>
+      }
     }
   }
-<span class="dim">}</span></div>
+<span class="dim">}</span>
+<span class="dim">// Or x402-capable remote clients:</span>
+<span class="dim">// { "type": "streamable-http", "url": "https://api.solenrich.com/mcp" }</span></div>
         </div>
       </div>
     </div>

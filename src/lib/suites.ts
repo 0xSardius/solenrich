@@ -18,10 +18,10 @@ export interface EndpointSuite {
 
 export const ENDPOINT_SUITES: EndpointSuite[] = [
   {
-    id: 'stonkfun',
-    title: 'StonkFun reward coins',
-    blurb: 'Token-2022 coins paired to xStocks, pre-stocks, ZEC and other quote assets; a transfer tax pays holders in the quote. Find, cost, and time a stonk trade, or decide what to launch.',
-    keys: ['stonk-pairs', 'stonk-gems', 'stonk-screener', 'stonk-reward-risk', 'stonk-yield', 'stonk-yield-batch', 'stonk-alerts', 'stonk-quote', 'stonk-creator', 'stonk-market-pulse', 'stonk-launch-intel', 'stonk-launch-preflight'],
+    id: 'core',
+    title: 'Core wallet, token, and transaction intelligence',
+    blurb: 'Pre-trade token vetting and the primitives every other suite composes: rug checks, liquidity and slippage at size, wallet risk and bot flags, parsed transactions.',
+    keys: ['due-diligence', 'enrich-token-light', 'enrich-token-full', 'enrich-wallet-light', 'enrich-wallet-full', 'parse-transaction'],
   },
   {
     id: 'trenches',
@@ -30,22 +30,16 @@ export const ENDPOINT_SUITES: EndpointSuite[] = [
     keys: ['runner-scan', 'smart-money-trenches', 'trenches-check', 'trenches-scan', 'exit-signal', 'audace-intent-check', 'attention-momentum'],
   },
   {
-    id: 'smart-money',
-    title: 'Smart money and whales',
-    blurb: 'Proven-winner wallets and large holders: where they move on Solana spot and on Hyperliquid perps.',
-    keys: ['smart-money-flow', 'copy-trade-signals', 'whale-watch', 'hyperliquid-smart-money', 'hyperliquid-trader-profile'],
-  },
-  {
     id: 'perps',
     title: 'Perps (Jupiter, Adrena, Flash, Phoenix, Hyperliquid, dYdX)',
     blurb: 'Cross-venue funding, open interest, entry cost at size, basis, and trader positioning.',
     keys: ['perps-venue-comparison', 'perps-cross-venue-funding', 'perps-market-structure', 'perps-basis-signal', 'xstock-basis', 'perps-market-trend', 'perps-trader-profile'],
   },
   {
-    id: 'core',
-    title: 'Core wallet, token, and transaction intelligence',
-    blurb: 'The primitives every other suite composes: token safety and slippage, wallet risk and bot flags, parsed transactions.',
-    keys: ['due-diligence', 'enrich-token-light', 'enrich-token-full', 'enrich-wallet-light', 'enrich-wallet-full', 'parse-transaction'],
+    id: 'smart-money',
+    title: 'Smart money and whales',
+    blurb: 'Proven-winner wallets and large holders: where they move on Solana spot and on Hyperliquid perps.',
+    keys: ['smart-money-flow', 'copy-trade-signals', 'whale-watch', 'hyperliquid-smart-money', 'hyperliquid-trader-profile'],
   },
   {
     id: 'discovery',
@@ -64,6 +58,12 @@ export const ENDPOINT_SUITES: EndpointSuite[] = [
     title: 'Batch, comparison, and graph',
     blurb: 'Many addresses in one call, side-by-side rankings, wallet connection maps.',
     keys: ['batch-enrich', 'compare-tokens', 'compare-wallets', 'wallet-graph', 'wallet-link-check'],
+  },
+  {
+    id: 'stonkfun',
+    title: 'StonkFun reward coins',
+    blurb: 'Token-2022 coins paired to xStocks, pre-stocks, ZEC and other quote assets; a transfer tax pays holders in the quote. Find, cost, and time a stonk trade, or decide what to launch.',
+    keys: ['stonk-pairs', 'stonk-gems', 'stonk-screener', 'stonk-reward-risk', 'stonk-yield', 'stonk-yield-batch', 'stonk-alerts', 'stonk-quote', 'stonk-creator', 'stonk-market-pulse', 'stonk-launch-intel', 'stonk-launch-preflight'],
   },
   {
     id: 'collectibles',
