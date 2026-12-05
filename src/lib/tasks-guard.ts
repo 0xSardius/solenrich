@@ -21,7 +21,21 @@ export function tasksBlockedResponse(): Response {
   );
 }
 
+export function streamBlockedResponse(): Response {
+  return new Response(
+    JSON.stringify({
+      error: 'stream_not_supported',
+      message: 'Entrypoint /stream routes are disabled. Use POST /entrypoints/{key}/invoke.',
+    }),
+    { status: 405, headers: { 'Content-Type': 'application/json', Allow: 'POST' } },
+  );
+}
+
 export function blockTaskRoutes(app: Hono): void {
   app.all('/tasks', () => tasksBlockedResponse());
   app.all('/tasks/*', () => tasksBlockedResponse());
+  // Defensive guard: Lucid auto-mounts POST /entrypoints/:key/stream for every
+  // entrypoint, while x402Routes only covers /invoke. Blocking /stream here
+  // guarantees adding streaming later cannot silently serve unpaid data.
+  app.all('/entrypoints/:key/stream', () => streamBlockedResponse());
 }

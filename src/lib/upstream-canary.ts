@@ -11,6 +11,7 @@
  * A failure is a note in /status, not "degraded": the paid endpoints still answer, with less data.
  */
 import type { Cache } from '../cache/index';
+import { sanitizeErrorMessage } from './security';
 
 export interface Probe {
   name: string;
@@ -61,7 +62,7 @@ export class UpstreamCanary {
             ok = await Promise.race([p.run(), timeout]);
             if (!ok) error = 'unexpected response shape';
           } catch (err) {
-            error = (err instanceof Error ? err.message : String(err)).slice(0, 160);
+            error = sanitizeErrorMessage(err, 160);
           } finally {
             clearTimeout(timer);
           }

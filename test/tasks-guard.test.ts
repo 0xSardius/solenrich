@@ -11,6 +11,8 @@ function appWithFakeLucid(): Hono {
   app.post('/tasks', (c) => c.json({ taskId: 't1' }));
   app.get('/tasks/:id', (c) => c.json({ id: c.req.param('id') }));
   app.post('/tasks/:id/cancel', (c) => c.json({ cancelled: true }));
+  app.post('/entrypoints/:key/stream', (c) => c.json({ leaked: true }));
+  app.post('/entrypoints/:key/invoke', (c) => c.json({ ok: true }));
   app.get('/health', (c) => c.text('ok'));
   return app;
 }
@@ -35,8 +37,17 @@ describe('blockTaskRoutes', () => {
     });
   }
 
-  test('other routes are untouched', async () => {
+  for (const path of ['/entrypoints/due-diligence/stream', '/entrypoints/due-diligence/%73tream']) {
+    test(`POST ${path} → 405 (defensive stream guard)`, async () => {
+      const res = await app.fetch(new Request(`http://x${path}`, { method: 'POST', body: '{}' }));
+      expect(res.status).toBe(405);
+    });
+  }
+
+  test('other routes (including /invoke) are untouched', async () => {
     const res = await app.fetch(new Request('http://x/health'));
     expect(res.status).toBe(200);
+    const inv = await app.fetch(new Request('http://x/entrypoints/due-diligence/invoke', { method: 'POST', body: '{}' }));
+    expect(inv.status).toBe(200);
   });
 });

@@ -15,6 +15,7 @@
     "docs": "https://api.solenrich.com/docs",
     "openapi": "https://api.solenrich.com/openapi.json",
     "mcp": "https://api.solenrich.com/mcp",
+    "signing_key": "https://api.solenrich.com/.well-known/signing-key.json",
     "stonkfun": "https://www.solenrich.com/stonkfun"
   }
 }

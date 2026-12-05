@@ -104,10 +104,22 @@ describe('computeStatus', () => {
     expect(v.reasons).toEqual(['stonk index partial: 120/200 pages']);
   });
 
-  test('stale index (older than 30 min) is degraded with the age in minutes', () => {
+  test('stale index (older than INDEX_STALE_MS) is degraded with the age in minutes', () => {
     const v = computeStatus(healthy({ index_last_refresh_at: NOW - INDEX_STALE_MS - 5 * 60_000 }));
     expect(v.verdict).toBe('degraded');
-    expect(v.reasons[0]).toContain('35 min ago');
+    expect(v.reasons[0]).toContain(`${Math.round(INDEX_STALE_MS / 60_000) + 5} min ago`);
+  });
+
+  test('error messages in /status redact embedded API keys and tokens', () => {
+    const v = computeStatus(healthy({
+      index_rows: 0,
+      index_last_refresh_at: null,
+      uptime_sec: BOOT_GRACE_SEC + 1,
+      index_last_error: 'fetch https://mainnet.helius-rpc.com/?api-key=secret12345 failed',
+    }));
+    expect(v.verdict).toBe('degraded');
+    expect(v.reasons[0]).not.toContain('secret12345');
+    expect(v.reasons[0]).toContain('api-key=[redacted]');
   });
 
   test('down wins over degraded and all reasons are listed', () => {

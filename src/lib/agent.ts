@@ -1,6 +1,8 @@
 import { createAgentApp } from "@lucid-agents/hono";
 import { blockTaskRoutes } from "./tasks-guard";
 import { paymentsRequired, paywallClosedMiddleware, skipX402ForMpp } from "./payment-guard";
+import { extractClientIp, sanitizeErrorMessage, timingSafeBearerMatch } from "./security";
+import { ProvenanceSigner, detectDegradedBody, extractSettlementMeta } from "./provenance";
 import { createAgent } from "@lucid-agents/core";
 import { http } from "@lucid-agents/http";
 // NOTE: Lucid's payments plugin only supports EVM (ExactEvmScheme).
@@ -192,12 +194,12 @@ setInterval(() => {
     const byOp = Object.entries(cache.stats().by_op).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k}=${v}`).join(' ');
     console.warn(`[rediswatch] ${today.toLocaleString()} Redis commands since 00:00 UTC (threshold ${REDIS_WARN_PER_DAY.toLocaleString()}; ≈$${((today * 30) / 100_000 * 0.2).toFixed(2)}/mo at this pace) — top ops since boot: ${byOp}`);
   }
-}, 60_000);
+}, 60_000).unref?.();
 
 // Free surfaces were invisible in logs — log hits with IP so unpaid traffic
 // (crawlers, scanners) leaves a trace.
-const clientIp = (c: { req: { header: (name: string) => string | undefined } }) =>
-  c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+const clientIp = (c: { req: { header: (name: string) => string | undefined }; env?: any }) =>
+  extractClientIp((name) => c.req.header(name), c.env?.IP?.address);
 app.use('/demo/*', async (c, next) => {
   console.log(`[demo] ${c.req.method} ${c.req.path} from ${clientIp(c)}`);
   await next();
@@ -217,6 +219,21 @@ const redisPerCall = new Map<string, { calls: number; commands: number }>();
 const warmer = new CacheWarmer({ defaultDemandWindowSec: WARM_DEMAND_WINDOW_SEC });
 // Paid attempts that came back 402 (payment attached, settlement refused).
 const settleFailures = { today: 0, day: new Date().toISOString().slice(0, 10), lastReason: null as string | null, lastAt: null as number | null };
+
+// Dedicated zero-funds Ed25519 attestation signer (Milestone 3). Never uses the
+// treasury/payout private key. Active when PROVENANCE_SIGNING_KEY is set.
+let provenanceSigner: ProvenanceSigner | null = null;
+if (process.env.PROVENANCE_SIGNING_KEY?.trim()) {
+  try {
+    provenanceSigner = new ProvenanceSigner({
+      privateKey: process.env.PROVENANCE_SIGNING_KEY,
+      kid: process.env.PROVENANCE_KEY_ID,
+    });
+    console.log(`[provenance] Ed25519 receipt signer enabled — kid=${provenanceSigner.kid}, pubkey=${provenanceSigner.publicKeyDoc.public_key_base58}`);
+  } catch (err) {
+    console.error('[provenance] Failed to init PROVENANCE_SIGNING_KEY — receipts disabled:', err instanceof Error ? err.message : err);
+  }
+}
 
 app.use('/entrypoints/*/invoke', async (c, next) => {
   const startedAt = Date.now();
@@ -277,6 +294,35 @@ app.use('/entrypoints/*/invoke', async (c, next) => {
     warmer.note(endpointKey);
     const r = redisPerCall.get(endpointKey) ?? { calls: 0, commands: 0 };
     r.calls++; r.commands += redisUsed; redisPerCall.set(endpointKey, r);
+
+    // Attach Ed25519 signed provenance receipt via HTTP headers (zero JSON body changes).
+    // Consume the body once (no Response.clone() — avoids Bun's tee retention leak).
+    if (provenanceSigner) {
+      try {
+        const bodyBytes = new Uint8Array(await c.res.arrayBuffer());
+        const bodyText = new TextDecoder().decode(bodyBytes);
+        const isFree = !(endpointKey in PRICING);
+        const { settlementTx, paymentRail } = extractSettlementMeta(
+          c.res.headers.get('payment-response') ?? c.res.headers.get('x-payment-response'),
+          authHeader,
+          isFree,
+        );
+        const signed = provenanceSigner.signResponse({
+          endpoint: endpointKey,
+          bodyBytes,
+          degraded: detectDegradedBody(bodyText),
+          settlementTx,
+          paymentRail,
+        });
+        const headers = new Headers(c.res.headers);
+        headers.set('X-SolEnrich-Receipt', signed.receiptHeader);
+        headers.set('X-SolEnrich-Signature', signed.signatureHeader);
+        headers.delete('Content-Length');
+        c.res = new Response(bodyBytes, { status: c.res.status, headers });
+      } catch (err) {
+        console.warn('[provenance] signing failed:', err instanceof Error ? err.message : err);
+      }
+    }
   }
 
   // Only count successful responses
@@ -957,7 +1003,7 @@ setInterval(() => {
   for (const [ip, entry] of demoRateLimits) {
     if (now > entry.resetAt) demoRateLimits.delete(ip);
   }
-}, 10 * 60 * 1000);
+}, 10 * 60 * 1000).unref?.();
 
 // X-Forwarded-For is client-influenced, so unique keys are unbounded within a
 // window — cap the map and evict oldest (insertion order) on overflow.
@@ -997,9 +1043,7 @@ app.use('/agent-card-extended', cors({ origin: '*', allowMethods: ['GET', 'OPTIO
 app.use('/health', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'], allowHeaders: ['Accept', 'Content-Type'] }));
 
 app.post('/demo/enrich', async (c) => {
-  const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim()
-    || c.req.header('cf-connecting-ip')
-    || 'unknown';
+  const ip = clientIp(c);
 
   const rateLimit = getDemoRateLimit(ip);
   if (!rateLimit.allowed) {
@@ -1062,9 +1106,7 @@ app.post('/demo/enrich', async (c) => {
 import { formatTokenComparisonBriefing } from '../formatters/llm-compare';
 
 app.post('/demo/compare', async (c) => {
-  const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim()
-    || c.req.header('cf-connecting-ip')
-    || 'unknown';
+  const ip = clientIp(c);
 
   const rateLimit = getDemoRateLimit(ip);
   if (!rateLimit.allowed) {
@@ -1658,9 +1700,9 @@ app.get('/status', async (c) => {
       last_refresh_at: idx.lastRefreshAt,
       age_min: indexLastRefreshAt ? Math.round((now - indexLastRefreshAt) / 60_000) : null,
       refreshing: idx.refreshing,
-      last_error: idx.lastError,
+      last_error: idx.lastError ? sanitizeErrorMessage(idx.lastError, 120) : null,
       partial: idx.partial,
-      ledger: { rows: idx.ledgerRows, loaded_at: idx.ledgerLoadedAt, error: idx.ledgerError },
+      ledger: { rows: idx.ledgerRows, loaded_at: idx.ledgerLoadedAt, error: idx.ledgerError ? sanitizeErrorMessage(idx.ledgerError, 120) : null },
       // Written by the GitHub Actions job every 6h (stonk-population.ts). Stale (> 48h) → launch-intel says LIMITED.
       population: (() => {
         const p = stonkIndex.populationStatus();
@@ -1683,7 +1725,7 @@ app.get('/metrics', async (c) => {
   // payments are disabled (local dev); locked in production.
   const metricsToken = process.env.METRICS_TOKEN;
   if (metricsToken) {
-    if (c.req.header('authorization') !== `Bearer ${metricsToken}`) {
+    if (!timingSafeBearerMatch(c.req.header('authorization'), metricsToken)) {
       return c.json({ error: 'Unauthorized' }, 401);
     }
   } else if (PAYMENTS_ENABLED) {
@@ -1692,19 +1734,18 @@ app.get('/metrics', async (c) => {
 
   const today = new Date().toISOString().slice(0, 10);
 
-  // Get call counts per endpoint for today
+  // Batch per-endpoint counts in one MGET instead of N individual GETs.
   const endpointKeys = Object.keys(PRICING);
   const callCounts: Record<string, number> = {};
   let todayTotal = 0;
 
-  await Promise.all(
-    endpointKeys.map(async (key) => {
-      const raw = await metricsCache.getRaw(`metrics:calls:${key}:${today}`);
-      const count = raw ? parseInt(raw, 10) : 0;
-      if (count > 0) callCounts[key] = count;
-      todayTotal += count;
-    })
-  );
+  const rawEndpointCounts = await metricsCache.mgetRaw(endpointKeys.map((key) => `metrics:calls:${key}:${today}`));
+  endpointKeys.forEach((key, i) => {
+    const raw = rawEndpointCounts[i];
+    const count = raw ? parseInt(raw, 10) : 0;
+    if (count > 0) callCounts[key] = count;
+    todayTotal += count;
+  });
 
   // Distinct callers per endpoint + total (x402 payer wallets; MPP/IP are proxies)
   const callersByEndpoint: Record<string, number> = {};
@@ -1722,34 +1763,41 @@ app.get('/metrics', async (c) => {
   // as of 2026-07-07; Eris self-calls (added 2026-09-04) must not move it.
   const organicCallerIds = callerIdsToday.filter((id) => !DOGFOOD_CALLER_IDS.has(id));
 
-  // Get last 7 days totals
+  // Batch last 7 days totals in one MGET.
   const dailyTotals: Record<string, number> = {};
+  const last7Dates: string[] = [];
   for (let i = 0; i < 7; i++) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().slice(0, 10);
-    const raw = await metricsCache.getRaw(`metrics:calls:total:${dateStr}`);
+    last7Dates.push(d.toISOString().slice(0, 10));
+  }
+  const rawDailyTotals = await metricsCache.mgetRaw(last7Dates.map((dateStr) => `metrics:calls:total:${dateStr}`));
+  last7Dates.forEach((dateStr, i) => {
+    const raw = rawDailyTotals[i];
     dailyTotals[dateStr] = raw ? parseInt(raw, 10) : 0;
-  }
+  });
 
-  // Get top queried tokens and wallets today
-  const tokenKeys = await metricsCache.keys(`metrics:tokens:*:${today}`);
-  const walletKeys = await metricsCache.keys(`metrics:wallets:*:${today}`);
+  // Get top queried tokens and wallets today (batched MGET).
+  const [tokenKeys, walletKeys] = await Promise.all([
+    metricsCache.keys(`metrics:tokens:*:${today}`),
+    metricsCache.keys(`metrics:wallets:*:${today}`),
+  ]);
 
-  const topTokens: Array<{ address: string; queries: number }> = [];
-  for (const key of tokenKeys) {
-    const raw = await metricsCache.getRaw(key);
-    const address = key.split(':')[2];
-    topTokens.push({ address, queries: raw ? parseInt(raw, 10) : 0 });
-  }
+  const [rawTokenCounts, rawWalletCounts] = await Promise.all([
+    metricsCache.mgetRaw(tokenKeys),
+    metricsCache.mgetRaw(walletKeys),
+  ]);
+
+  const topTokens: Array<{ address: string; queries: number }> = tokenKeys.map((key, i) => ({
+    address: key.split(':')[2],
+    queries: rawTokenCounts[i] ? parseInt(rawTokenCounts[i]!, 10) : 0,
+  }));
   topTokens.sort((a, b) => b.queries - a.queries);
 
-  const topWallets: Array<{ address: string; queries: number }> = [];
-  for (const key of walletKeys) {
-    const raw = await metricsCache.getRaw(key);
-    const address = key.split(':')[2];
-    topWallets.push({ address, queries: raw ? parseInt(raw, 10) : 0 });
-  }
+  const topWallets: Array<{ address: string; queries: number }> = walletKeys.map((key, i) => ({
+    address: key.split(':')[2],
+    queries: rawWalletCounts[i] ? parseInt(rawWalletCounts[i]!, 10) : 0,
+  }));
   topWallets.sort((a, b) => b.queries - a.queries);
 
   return c.json({
@@ -1968,6 +2016,15 @@ console.log(`[discovery] llms-full.txt (${Math.round(LLMS_FULL_TXT.length / 1024
 
 // --- Agent Card discovery metadata ---
 
+app.get('/.well-known/signing-key.json', (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json({
+    issuer: 'https://api.solenrich.com',
+    agent_asset: CONFIG.identity.agentAsset || null,
+    keys: provenanceSigner ? [provenanceSigner.publicKeyDoc] : [],
+  });
+});
+
 app.get("/agent-card-extended", (c) => {
   return c.json({
     capabilities: [
@@ -1991,6 +2048,11 @@ app.get("/agent-card-extended", (c) => {
       network: PAYMENT_NETWORK,
       networks: [PAYMENT_NETWORK, ...(BASE_ACCEPTS_ENABLED ? ["base"] : [])],
       facilitator: process.env.FACILITATOR_URL ?? "https://api.cdp.coinbase.com/platform/v2/x402",
+    },
+    provenance: {
+      enabled: !!provenanceSigner,
+      signing_key_url: "https://api.solenrich.com/.well-known/signing-key.json",
+      headers: ["X-SolEnrich-Receipt", "X-SolEnrich-Signature"],
     },
     identity: {
       registry: "8004-solana",

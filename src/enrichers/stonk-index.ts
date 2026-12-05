@@ -19,7 +19,12 @@ import { POPULATION_CACHE_KEY, populationStatus, type PopulationStatus, type Sto
 // 1 ledger call per refresh, under the 300/min limit. Coins with no 24h
 // volume are not walked. Redis: ≤ ~5 writes per refresh, ~120 reads on boot.
 
-export const STONK_INGEST_INTERVAL_MS = 10 * 60 * 1000;
+/**
+ * Throttled from 10 min → 30 min (Milestone 1, 2026-12-05): StonkFun has 0 external
+ * buyers in 30 days, so cutting refresh cadence 3× saves Upstash/Jupiter/upstream load
+ * while keeping all 12 StonkFun endpoints live. Override via STONK_INGEST_INTERVAL_MS.
+ */
+export const STONK_INGEST_INTERVAL_MS = Number(process.env.STONK_INGEST_INTERVAL_MS) || 30 * 60 * 1000;
 const SERIES_DAYS = 31;
 // 400 days (was 35 until 2026-10-14): the daily series is kept as history. ~2.6 MB/day in Upstash (3 GB limit).
 const SNAPSHOT_TTL_SECONDS = 400 * 24 * 60 * 60;
@@ -35,8 +40,8 @@ const MAX_PAGES = 200;
  */
 export const STONK_VOLUME_SORT = 'volume';
 const RETRY_DELAY_MS = 60 * 1000;
-/** The rewards ledger is ~60 pages since 2026-10-07; reload it every third index refresh, not every one. */
-export const LEDGER_REFRESH_MS = 30 * 60 * 1000;
+/** The rewards ledger is ~60 pages since 2026-10-07; reload every 2 hours (throttled from 30 min). */
+export const LEDGER_REFRESH_MS = 2 * 60 * 60 * 1000;
 /** Per-page timeout for the walk. Fast pages answer in < 1s; a slow page is retried once, then skipped. */
 const PAGE_TIMEOUT_MS = 8_000;
 /** Failures come in clusters (a live walk on 2026-09-22 lost 3 pages in a row at page 60). 5 × ~17s ≈ 85s. */
@@ -269,9 +274,18 @@ export class StonkIndex {
     this.retryTimer = null;
   }
 
-  /** Throws StonkIndexNotReadyError while the index has no rows. Call first in every handler that answers from rows. */
+  /**
+   * Throws StonkIndexNotReadyError while the index has no rows OR only a severely
+   * partial first fill (<50% of pages), so a payment never settles for missing rows.
+   * Call first in every handler that answers from rows.
+   */
   assertReady(): void {
     if (this.rows.size === 0) throw new StonkIndexNotReadyError(this.lastError);
+    if (this.partial && this.partial.totalPages > 0 && this.partial.pages * 2 < this.partial.totalPages) {
+      throw new StonkIndexNotReadyError(
+        `partial fill (${this.partial.pages}/${this.partial.totalPages} pages: ${this.partial.reason})`,
+      );
+    }
   }
 
   status(): StonkIndexStatus {

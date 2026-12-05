@@ -40,10 +40,12 @@ export interface StatusVerdict {
   reasons: string[];
 }
 
+import { sanitizeErrorMessage } from './security';
+
 /** A refused settlement or paid error inside this window marks the service degraded. */
 export const RECENT_WINDOW_MS = 15 * 60 * 1000;
-/** The StonkFun index refreshes every 10 min; older than this is stale. */
-export const INDEX_STALE_MS = 30 * 60 * 1000;
+/** The StonkFun index refreshes every 30 min; older than 90 min (3× cadence) is stale. */
+export const INDEX_STALE_MS = 90 * 60 * 1000;
 /** The rewards ledger held 52,361 rows on 2026-10-07 and only grows; fewer than this means a broken read. */
 export const LEDGER_MIN_ROWS = 10_000;
 /** After boot the index needs about a minute; do not call it stale before this. */
@@ -80,18 +82,20 @@ export function computeStatus(i: StatusInputs): StatusVerdict {
     degraded = true;
     reasons.push(`a buyer paid for an error in the last 15 min (${i.settle_first_losses_today} today)`);
   }
+  const safeIndexErr = i.index_last_error ? sanitizeErrorMessage(i.index_last_error, 120) : null;
+  const safeLedgerErr = i.ledger_error ? sanitizeErrorMessage(i.ledger_error, 120) : null;
   const pastGrace = i.uptime_sec > BOOT_GRACE_SEC;
   if (i.index_rows === 0) {
     if (pastGrace) {
       degraded = true;
-      reasons.push(`stonk index empty after boot${i.index_last_error ? `: ${i.index_last_error}` : ''}`);
+      reasons.push(`stonk index empty after boot${safeIndexErr ? `: ${safeIndexErr}` : ''}`);
     } else {
       reasons.push('stonk index warming up (boot grace)');
     }
   } else if (i.index_last_refresh_at != null && i.now - i.index_last_refresh_at > INDEX_STALE_MS) {
     degraded = true;
     const min = Math.round((i.now - i.index_last_refresh_at) / 60_000);
-    reasons.push(`stonk index stale: last refresh ${min} min ago${i.index_last_error ? ` (${i.index_last_error})` : ''}`);
+    reasons.push(`stonk index stale: last refresh ${min} min ago${safeIndexErr ? ` (${safeIndexErr})` : ''}`);
   } else if (i.index_partial) {
     // Serving the top pages by volume; a retry is scheduled. A note, not degraded: callers get real rows.
     reasons.push(`stonk index partial: ${i.index_partial}`);
@@ -103,8 +107,8 @@ export function computeStatus(i: StatusInputs): StatusVerdict {
     degraded = true;
     reasons.push(`rewards ledger has ${i.ledger_rows} rows (< ${LEDGER_MIN_ROWS}) — holders and payout status missing for most coins`);
   }
-  if (i.ledger_error) {
-    reasons.push(`rewards ledger reload failed, serving the previous one: ${i.ledger_error}`);
+  if (safeLedgerErr) {
+    reasons.push(`rewards ledger reload failed, serving the previous one: ${safeLedgerErr}`);
   }
   if (i.payments_enabled && i.facilitator === 'unknown') {
     reasons.push('facilitator check timed out — payments state unknown');

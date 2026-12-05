@@ -26,7 +26,7 @@ import { StonkFunClient, type StonkLaunchLabPricing, type StonkToken, type Stonk
 import { scoreRewardRisk, STONKFUN_WITHDRAW_AUTHORITY } from '../src/enrichers/stonk-reward-risk';
 import { computeYield } from '../src/enrichers/stonk-yield';
 import { diffLaunchAgainstPricing, lintLaunchParamNames } from '../src/enrichers/stonk-preflight';
-import { StonkIndex, trailingYield, normalizeCategory, STONK_VOLUME_SORT, type DayPoint } from '../src/enrichers/stonk-index';
+import { StonkIndex, trailingYield, normalizeCategory, STONK_VOLUME_SORT, LEDGER_REFRESH_MS, type DayPoint } from '../src/enrichers/stonk-index';
 import { buildPairsResult } from '../src/entrypoints/stonk';
 import { formatStonkRewardRiskBriefing, formatStonkYieldBriefing, formatStonkPreflightBriefing, formatStonkPairsBriefing } from '../src/formatters/llm-stonk';
 import { Cache } from '../src/cache';
@@ -1254,7 +1254,7 @@ describe('rewards ledger: pages until a short page', () => {
     }
   });
 
-  test('the index reloads the ledger every 30 min and keeps the previous one when a reload fails', async () => {
+  test('the index reloads the ledger after LEDGER_REFRESH_MS and keeps the previous one when a reload fails', async () => {
     const page = fixture<{ data: { tokens: StonkToken[] } }>('tokens-reward-page.json').data.tokens;
     const ledger = fixture<{ data: { launches: any[] } }>('rewards-ledger.json').data.launches;
     let ledgerCalls = 0;
@@ -1273,11 +1273,11 @@ describe('rewards ledger: pages until a short page', () => {
     expect(idx.status().ledgerRows).toBe(new Set(ledger.map((l) => l.mint)).size);
     const holdersBefore = idx.getRow(zcat.token.mint)?.holders;
 
-    now += 10 * 60_000; // next index refresh: ledger still fresh
+    now += Math.floor(LEDGER_REFRESH_MS / 2); // next index refresh: ledger still fresh
     await idx.refresh();
     expect(ledgerCalls).toBe(1);
 
-    now += 25 * 60_000; // past 30 min: reload, which fails
+    now += LEDGER_REFRESH_MS; // past LEDGER_REFRESH_MS: reload, which fails
     failLedger = true;
     await idx.refresh();
     expect(ledgerCalls).toBe(2);

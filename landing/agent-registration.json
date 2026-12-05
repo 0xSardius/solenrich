@@ -7,6 +7,7 @@
     { "name": "web", "endpoint": "https://www.solenrich.com" },
     { "name": "A2A", "endpoint": "https://api.solenrich.com/.well-known/agent.json" },
     { "name": "MCP", "endpoint": "https://api.solenrich.com/mcp" },
+    { "name": "signingKey", "endpoint": "https://api.solenrich.com/.well-known/signing-key.json" },
     { "name": "agentWallet", "endpoint": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp:66Qvhr1xnwqbCT36KfHfZF1JpoWdmCQ3uFYTN335CGXe" }
   ],
   "x402Support": true,

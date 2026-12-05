@@ -2,6 +2,8 @@ import { Redis } from '@upstash/redis';
 import { CONFIG } from '../config';
 
 const KEY_PREFIX = 'solenrich:';
+/** Cap in-memory fallback map so local/degraded runs cannot grow unboundedly. */
+export const MAX_MEMORY_ENTRIES = 10_000;
 
 interface MemoryEntry {
   value: string;
@@ -31,8 +33,24 @@ export interface CacheStats {
 export class Cache {
   private redis: Redis | null = null;
   private memory = new Map<string, MemoryEntry>();
+  private readonly maxMemoryEntries: number;
   private commands = 0;
   private byOp: Record<string, number> = {};
+
+  private setMemory(prefixed: string, entry: MemoryEntry): void {
+    if (!this.memory.has(prefixed) && this.memory.size >= this.maxMemoryEntries) {
+      const now = Date.now();
+      for (const [k, v] of this.memory) {
+        if (now > v.expiry) this.memory.delete(k);
+      }
+      while (this.memory.size >= this.maxMemoryEntries) {
+        const oldest = this.memory.keys().next().value;
+        if (oldest === undefined) break;
+        this.memory.delete(oldest);
+      }
+    }
+    this.memory.set(prefixed, entry);
+  }
 
   /** Total Redis commands issued by this instance since boot. Memory mode: always 0. */
   get commandCount(): number {
@@ -70,7 +88,8 @@ export class Cache {
     });
   }
 
-  constructor(opts: { memoryOnly?: boolean } = {}) {
+  constructor(opts: { memoryOnly?: boolean; maxMemoryEntries?: number } = {}) {
+    this.maxMemoryEntries = opts.maxMemoryEntries ?? MAX_MEMORY_ENTRIES;
     // Unit tests must never write to the production Redis (a fixture ingest
     // once overwrote today's stonk snapshot chunk). Bun sets NODE_ENV=test.
     const memoryOnly = opts.memoryOnly === true || process.env.NODE_ENV === 'test';
@@ -119,7 +138,7 @@ export class Cache {
         return;
       }
       // In-memory path
-      this.memory.set(prefixed, {
+      this.setMemory(prefixed, {
         value: serialized,
         expiry: Date.now() + ttlSeconds * 1000,
       });
@@ -167,7 +186,7 @@ export class Cache {
       // In-memory path
       const existing = this.memory.get(prefixed);
       if (existing && Date.now() < existing.expiry) return false;
-      this.memory.set(prefixed, { value: serialized, expiry: Date.now() + ttlSeconds * 1000 });
+      this.setMemory(prefixed, { value: serialized, expiry: Date.now() + ttlSeconds * 1000 });
       return true;
     } catch (err) {
       console.warn(`[cache] setIfAbsent(${key}) failed:`, err);
@@ -191,7 +210,7 @@ export class Cache {
       const current = entry && Date.now() < entry.expiry ? parseInt(entry.value, 10) || 0 : 0;
       const next = current + 1;
       const expiry = ttlSeconds ? Date.now() + ttlSeconds * 1000 : Date.now() + 86400 * 1000;
-      this.memory.set(prefixed, { value: String(next), expiry });
+      this.setMemory(prefixed, { value: String(next), expiry });
       return next;
     } catch (err) {
       console.warn(`[cache] incr(${key}) failed:`, err);
@@ -211,7 +230,7 @@ export class Cache {
       const entry = this.memory.get(prefixed);
       const current = entry && Date.now() < entry.expiry ? parseInt(entry.value, 10) || 0 : 0;
       const next = current + by;
-      this.memory.set(prefixed, { value: String(next), expiry: Date.now() + (ttlSeconds ?? 86400) * 1000 });
+      this.setMemory(prefixed, { value: String(next), expiry: Date.now() + (ttlSeconds ?? 86400) * 1000 });
       return next;
     } catch (err) {
       console.warn(`[cache] incrby(${key}) failed:`, err);
@@ -219,13 +238,13 @@ export class Cache {
     }
   }
 
-  /** Add a member to a set, refreshing the TTL. Used for distinct-caller tracking. */
+  /** Add a member to a set. Only sends EXPIRE when a new member was added (saves 1 Redis cmd on repeat callers). */
   async sadd(key: string, member: string, ttlSeconds?: number): Promise<void> {
     const prefixed = KEY_PREFIX + key;
     try {
       if (this.redis) {
-        await this.redis.sadd(prefixed, member);
-        if (ttlSeconds) await this.redis.expire(prefixed, ttlSeconds);
+        const added = await this.redis.sadd(prefixed, member);
+        if (ttlSeconds && added > 0) await this.redis.expire(prefixed, ttlSeconds);
         return;
       }
       // In-memory path
@@ -234,7 +253,7 @@ export class Cache {
         entry && Date.now() < entry.expiry ? JSON.parse(entry.value) : [],
       );
       members.add(member);
-      this.memory.set(prefixed, {
+      this.setMemory(prefixed, {
         value: JSON.stringify([...members]),
         expiry: Date.now() + (ttlSeconds ?? 86400) * 1000,
       });
@@ -300,6 +319,27 @@ export class Cache {
     } catch (err) {
       console.warn(`[cache] keys(${pattern}) failed:`, err);
       return [];
+    }
+  }
+
+  /** Batch get raw string/number values in one Redis round-trip (used by /metrics). */
+  async mgetRaw(keys: string[]): Promise<(string | null)[]> {
+    if (keys.length === 0) return [];
+    const prefixed = keys.map((k) => KEY_PREFIX + k);
+    try {
+      if (this.redis) {
+        const results = await this.redis.mget<unknown[]>(...prefixed);
+        return results.map((raw) => (raw === null || raw === undefined ? null : String(raw)));
+      }
+      const now = Date.now();
+      return prefixed.map((pk) => {
+        const entry = this.memory.get(pk);
+        if (!entry || now > entry.expiry) return null;
+        return entry.value;
+      });
+    } catch (err) {
+      console.warn('[cache] mgetRaw failed:', err);
+      return keys.map(() => null);
     }
   }
 

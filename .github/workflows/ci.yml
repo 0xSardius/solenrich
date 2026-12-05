@@ -58,8 +58,14 @@ jobs:
       - run: bun test test/stonk-pulse.test.ts
       # Upstream canary (2026-10-14): probe outcomes and /status reasons — fake probes, no network.
       - run: bun test test/upstream-canary.test.ts
-      # /tasks block (2026-10-31): encoded paths like /%74asks must 402 inside Hono.
+      # /tasks and /entrypoints/:key/stream blocks (encoded variants must be caught inside Hono).
       - run: bun test test/tasks-guard.test.ts
+      # Milestone 1 hardening: anti-XFF spoofing, timing-safe /metrics auth, error redaction, bounded Cache.
+      - run: bun test test/security-hardening.test.ts
+      # Milestone 3: Ed25519 signed provenance receipts and /.well-known/signing-key.json.
+      - run: bun test test/provenance.test.ts
+      # Milestone 2: unified solenrich npm SDK (53 endpoints, TTL dedup, SpendGuard, retry, provenance).
+      - run: bun test test/sdk-client.test.ts
       # Fail-closed paywall (2026-10-31): production without x402 middleware returns 503, never free data.
       - run: bun test test/payment-guard.test.ts
       # audace-intent-check (2026-11-01): direction, snapshot clock, fail-closed buys, mainnet rules.

@@ -1,25 +1,12 @@
 /**
- * Wraps fetch with x402 payment — automatically handles 402 → pay → retry.
+ * Wraps fetch with x402 payment via the public `solenrich` SDK (customer-zero dogfooding).
  *
- * Bypasses @x402/svm's `registerExactSvmScheme` helper because it has a bug:
- * it accepts a config object but never forwards `rpcUrl` to the scheme
- * constructor, so the scheme always falls back to https://api.mainnet-beta.solana.com.
- * That public RPC frequently drops sockets under @solana/kit's transport in Bun,
- * which surfaces as "Failed to create payment payload: socket connection closed".
- *
- * Workaround: register the schemes manually with our paid Helius RPC URL.
+ * Inherits:
+ *  - @x402/svm rpcUrl workaround (Helius mainnet RPC, avoiding public mainnet-beta socket drops)
+ *  - Pre-sign SpendGuard safety cap (default $2.00/hr for full 52-endpoint stress runs)
+ *  - Safe 1× fresh-blockhash retry on transient facilitator 5xx / simulation expiry
  */
-
-import { createKeyPairSignerFromBytes } from '@solana/kit';
-import { toClientSvmSigner } from '@x402/svm';
-import { x402Client } from '@x402/core/client';
-import { ExactSvmScheme } from '@x402/svm/exact/client';
-import { ExactSvmSchemeV1 } from '@x402/svm/exact/v1/client';
-import { wrapFetchWithPayment } from '@x402/fetch';
-import { base58 } from '@scure/base';
-
-const HELIUS_MAINNET_NETWORK = 'solana';
-const SOLANA_NETWORKS = ['solana', 'solana-devnet', 'solana-testnet'] as const;
+import { createSolEnrichClient } from '../../packages/solenrich/src/index';
 
 export async function createPaidFetch(): Promise<typeof fetch> {
   const privateKeyStr = process.env.SOLSCOUT_PRIVATE_KEY;
@@ -28,36 +15,25 @@ export async function createPaidFetch(): Promise<typeof fetch> {
   }
 
   const heliusKey = process.env.HELIUS_API_KEY;
-  const heliusRpcUrl = heliusKey
-    ? `https://mainnet.helius-rpc.com/?api-key=${heliusKey}`
-    : undefined;
-
-  if (!heliusRpcUrl) {
+  if (!heliusKey) {
     console.log('  RPC:     public mainnet-beta (set HELIUS_API_KEY for paid Helius RPC)');
   } else {
     console.log('  RPC:     Helius (mainnet, paid)');
   }
 
-  const keypair = await createKeyPairSignerFromBytes(base58.decode(privateKeyStr));
-  const signer = toClientSvmSigner(keypair);
-  console.log(`  Wallet:  ${keypair.address}`);
+  const maxPerHour = Number(process.env.SOLSCOUT_MAX_USD_PER_HOUR ?? '2.50');
+  const sol = await createSolEnrichClient({
+    solanaPrivateKey: privateKeyStr,
+    heliusApiKey: heliusKey,
+    maxUsdPerCall: 0.30,
+    maxUsdPerHour: Number.isFinite(maxPerHour) ? maxPerHour : 2.5,
+    cache: false, // stress runner intentionally tests live server calls
+    userAgent: 'solscout/1.0.0',
+  });
 
-  const client = new x402Client();
-
-  // Register the v2 mainnet scheme with our paid Helius RPC.
-  // Match the helper's default catch-all of "solana:*" so any solana mainnet
-  // CAIP-2 request matches.
-  client.register('solana:*', new ExactSvmScheme(signer, { rpcUrl: heliusRpcUrl }));
-
-  // Register v1 schemes for every supported network. Only mainnet gets the
-  // Helius URL — devnet/testnet fall back to defaults (we don't use them).
-  for (const network of SOLANA_NETWORKS) {
-    const config = network === HELIUS_MAINNET_NETWORK ? { rpcUrl: heliusRpcUrl } : undefined;
-    client.registerV1(network, new ExactSvmSchemeV1(signer, config));
-  }
-
-  const paidFetch = wrapFetchWithPayment(globalThis.fetch, client);
+  console.log(`  Wallet:  ${sol.wallets.solana ?? 'unknown'}`);
+  console.log(`  Cap:     $${sol.guard.summary().maxPerHourUsd.toFixed(2)}/hr (via solenrich SDK)`);
   console.log('  Payment: x402 enabled (USDC on Solana)\n');
 
-  return paidFetch;
+  return sol.fetch as typeof fetch;
 }

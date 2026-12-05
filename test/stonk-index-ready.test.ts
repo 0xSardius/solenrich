@@ -80,4 +80,14 @@ describe('index-backed stonk endpoints refuse to answer from an empty index', ()
     expect(out.index.rows).toBe(25);
     expect(out.scanned).toBeGreaterThan(0);
   });
+
+  test('a severely partial first fill (<50% of pages) throws StonkIndexNotReadyError so payment does not settle', async () => {
+    const idx = await filledIndex();
+    // Simulate a partial walk that read only 40 of 100 pages
+    (idx as any).partial = { pages: 40, totalPages: 100, reason: 'stopped after 5 timeouts' };
+    expect(() => idx.assertReady()).toThrow(StonkIndexNotReadyError);
+    // Once >=50% of pages are present, assertReady passes with caveats
+    (idx as any).partial = { pages: 80, totalPages: 100, reason: '2 pages skipped' };
+    expect(() => idx.assertReady()).not.toThrow();
+  });
 });
