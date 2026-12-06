@@ -1,0 +1,238 @@
+# Pay.sh Gateway Manifest for SolEnrich v1.0
+#
+# Additive configuration for mounting SolEnrich behind Solana's Pay.sh gateway:
+#   pay --sandbox gate api paywall.yml --bind 127.0.0.1:1402
+#
+# Note: https://api.solenrich.com already speaks native x402 (Solana + Base USDC)
+# and Solana MPP Session Channels directly, so `pay curl` works against the live
+# origin without any proxy:
+#   pay curl -X POST https://api.solenrich.com/entrypoints/due-diligence/invoke \
+#     -H "Content-Type: application/json" \
+#     -d '{"input":{"mint":"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"}}'
+
+name: solenrich
+subdomain: solenrich
+title: "SolEnrich — Solana Onchain Intelligence for AI Agents"
+description: "Pre-trade token safety, trenches entry/exit signals, cross-venue perps funding, smart money flows, and metered position guard streams. Ed25519 signed provenance receipts on every call."
+category: data
+version: v1
+
+routing:
+  type: proxy
+  upstream: https://api.solenrich.com
+
+operator:
+  currencies:
+    usd: ["USDC"]
+  network: mainnet-beta
+  fee_payer: true
+
+endpoints:
+  # --- Pre-Trade Safety & Core ---
+  - method: POST
+    path: "entrypoints/due-diligence/invoke"
+    resource: "due-diligence"
+    description: "One-call pre-trade token safety verdict (mint/freeze authority, LP lock, top-10 concentration, whale activity, rug score)."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.02
+
+  - method: POST
+    path: "entrypoints/enrich-token-light/invoke"
+    resource: "enrich-token-light"
+    description: "Fast token metadata, price, liquidity, and safety flags."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.002
+
+  - method: POST
+    path: "entrypoints/enrich-token-full/invoke"
+    resource: "enrich-token-full"
+    description: "Full token analysis with holder concentration, LP health, slippage, and transfer tax."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.004
+
+  - method: POST
+    path: "entrypoints/enrich-wallet-light/invoke"
+    resource: "enrich-wallet-light"
+    description: "Fast wallet balance, age, token holdings, and risk tier."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.002
+
+  - method: POST
+    path: "entrypoints/enrich-wallet-full/invoke"
+    resource: "enrich-wallet-full"
+    description: "Deep wallet profile with PnL, protocol breakdown, counterparties, and risk flags."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.005
+
+  - method: POST
+    path: "entrypoints/parse-transaction/invoke"
+    resource: "parse-transaction"
+    description: "Human- and LLM-readable Solana transaction decode with protocol labels and balance diffs."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.001
+
+  # --- Trenches & Position Exit ---
+  - method: POST
+    path: "entrypoints/trenches-check/invoke"
+    resource: "trenches-check"
+    description: "Entry-side trenches check combining runner velocity, proven-winner buys, and agent attention."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.03
+
+  - method: POST
+    path: "entrypoints/exit-signal/invoke"
+    resource: "exit-signal"
+    description: "Sell-side verdict (HOLD/DERISK/EXIT) combining sell pressure, LP delta, whale distribution, and exit tax."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.04
+
+  - method: POST
+    path: "entrypoints/trenches-scan/invoke"
+    resource: "trenches-scan"
+    description: "Three-signal memecoin runner scanner (velocity × smart-money buys × agent attention)."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.08
+
+  - method: POST
+    path: "entrypoints/audace-intent-check/invoke"
+    resource: "audace-intent-check"
+    description: "Pre-execution swap intent guard combining token safety, trenches entry, and exit checks."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.05
+
+  # --- Cross-Venue Perps ---
+  - method: POST
+    path: "entrypoints/perps-venue-comparison/invoke"
+    resource: "perps-venue-comparison"
+    description: "Rank Jupiter Perps, Adrena, Flash, Phoenix, Hyperliquid, and dYdX v4 for a trade at size."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.02
+
+  - method: POST
+    path: "entrypoints/perps-cross-venue-funding/invoke"
+    resource: "perps-cross-venue-funding"
+    description: "Normalized funding rates and open interest across Solana and reference perp venues."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.015
+
+  - method: POST
+    path: "entrypoints/perps-basis-signal/invoke"
+    resource: "perps-basis-signal"
+    description: "Spot-vs-perp carry and net yield after borrow across venues."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.015
+
+  - method: POST
+    path: "entrypoints/xstock-basis/invoke"
+    resource: "xstock-basis"
+    description: "Tokenized stock (Jupiter spot) vs Phoenix equity perp carry net of round-trip book walk."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.015
+
+  # --- Smart Money, Whales & Identity ---
+  - method: POST
+    path: "entrypoints/whale-watch/invoke"
+    resource: "whale-watch"
+    description: "Top-holder accumulation vs distribution flow for any Solana mint."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.008
+
+  - method: POST
+    path: "entrypoints/wallet-link-check/invoke"
+    resource: "wallet-link-check"
+    description: "Same-owner clustering check across two Solana wallets (funding, co-signers, direct transfers)."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.03
+
+  # --- Metered SSE Stream (Solana MPP Sessions) ---
+  - method: POST
+    path: "streams/position-watch"
+    resource: "position-watch"
+    description: "Metered Position Guard SSE stream watching 1-10 held mints for LP pulls, whale exodus, and exit-signal flips."
+    metering:
+      dimensions:
+        - direction: usage
+          unit: requests
+          scale: 1
+      tiers:
+        - price_usd: 0.002

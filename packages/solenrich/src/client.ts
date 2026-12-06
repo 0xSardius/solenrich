@@ -143,6 +143,52 @@ function stableStringify(val: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify((val as Record<string, unknown>)[k])}`).join(',')}}`;
 }
 
+export interface MppSessionInfo {
+  enabled: boolean;
+  protocol: string;
+  method: string;
+  intent: string;
+  network?: string;
+  currency?: string;
+  decimals?: number;
+  recipient?: string | null;
+  operator?: string | null;
+  cap_usd?: number;
+  modes?: string[];
+  how_to_request?: string;
+  routes?: {
+    commit: string;
+    streams: string[];
+  };
+}
+
+export interface PositionWatchStreamInput {
+  mints: string[];
+  entry_prices?: Record<string, number>;
+  poll_interval_sec?: number;
+  max_ticks?: number;
+  thresholds?: {
+    lp_pull_pct?: number;
+    exit_score_alert?: number;
+  };
+}
+
+export interface PositionWatchStreamOptions {
+  /** Custom fetch (e.g. `@solana/mpp/client`'s `createSessionFetch`) for session auth. */
+  fetch?: FetchLike;
+  /** Optional `Authorization: Payment ...` header if driving an ActiveSession manually. */
+  authorization?: string;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+}
+
+export interface PositionWatchEvent {
+  event: string;
+  id?: string;
+  data: any;
+  raw: string;
+}
+
 export interface SolEnrichClient {
   readonly baseUrl: string;
   readonly wallets: { solana?: string; base?: string };
@@ -154,6 +200,8 @@ export interface SolEnrichClient {
   clearCache(): void;
   fetchSigningKeys(forceRefresh?: boolean): Promise<SigningKeyEntry[]>;
   verifyResponse(res: Pick<SolEnrichResponse, 'rawBody' | 'headers'>): Promise<VerifyReceiptResult>;
+  getMppSessionInfo(): Promise<MppSessionInfo>;
+  watchPositions(input: PositionWatchStreamInput, opts?: PositionWatchStreamOptions): AsyncGenerator<PositionWatchEvent, void, void>;
 
   // Core pre-trade & primitives
   dueDiligence<T = any>(input: DueDiligenceInput, opts?: CallOptions): Promise<SolEnrichResponse<T>>;
@@ -428,6 +476,88 @@ export async function createSolEnrichClient(opts: SolEnrichClientOptions = {}): 
     return result;
   }
 
+  async function getMppSessionInfo(): Promise<MppSessionInfo> {
+    const res = await baseFetch(`${baseUrl}/mpp/sessions`, {
+      headers: { Accept: 'application/json', 'User-Agent': userAgent },
+    });
+    if (!res.ok) throw new Error(`Failed to fetch /mpp/sessions (HTTP ${res.status})`);
+    return (await res.json()) as MppSessionInfo;
+  }
+
+  async function* watchPositions(
+    input: PositionWatchStreamInput,
+    streamOpts: PositionWatchStreamOptions = {},
+  ): AsyncGenerator<PositionWatchEvent, void, void> {
+    const fetchImpl = streamOpts.fetch ?? paidFetch;
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      'User-Agent': userAgent,
+      ...(streamOpts.authorization ? { Authorization: streamOpts.authorization } : {}),
+      ...(streamOpts.headers ?? {}),
+    };
+    const res = await fetchImpl(`${baseUrl}/streams/position-watch`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(input),
+      signal: streamOpts.signal,
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`position-watch stream failed (HTTP ${res.status}): ${text || res.statusText}`);
+    }
+    if (!res.body) return;
+
+    const decoder = new TextDecoder();
+    const reader = res.body.getReader();
+    let buffer = '';
+
+    const parseBlock = (block: string): PositionWatchEvent | null => {
+      let event = 'message';
+      let id: string | undefined;
+      const dataLines: string[] = [];
+      for (const line of block.split('\n')) {
+        if (!line || line.startsWith(':')) continue;
+        const idx = line.indexOf(':');
+        const field = idx === -1 ? line : line.slice(0, idx);
+        const value = idx === -1 ? '' : line.slice(idx + 1).replace(/^ /, '');
+        if (field === 'event') event = value;
+        else if (field === 'id') id = value;
+        else if (field === 'data') dataLines.push(value);
+      }
+      if (dataLines.length === 0) return null;
+      const raw = dataLines.join('\n');
+      let data: any = raw;
+      if (raw !== '[DONE]') {
+        try { data = JSON.parse(raw); } catch { /* keep string */ }
+      }
+      return { event, ...(id ? { id } : {}), data, raw };
+    };
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+        let boundary = buffer.indexOf('\n\n');
+        while (boundary !== -1) {
+          const block = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          const ev = parseBlock(block);
+          if (ev) yield ev;
+          boundary = buffer.indexOf('\n\n');
+        }
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        const ev = parseBlock(buffer);
+        if (ev) yield ev;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
   return {
     baseUrl,
     wallets,
@@ -438,6 +568,8 @@ export async function createSolEnrichClient(opts: SolEnrichClientOptions = {}): 
     clearCache: () => dedupCache.clear(),
     fetchSigningKeys,
     verifyResponse,
+    getMppSessionInfo,
+    watchPositions,
 
     // Core
     dueDiligence: (input, o) => call('due-diligence', input as any, o),

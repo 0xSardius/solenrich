@@ -1,6 +1,10 @@
 export {
   createSolEnrichClient,
   DEFAULT_BASE_URL,
+  type MppSessionInfo,
+  type PositionWatchEvent,
+  type PositionWatchStreamInput,
+  type PositionWatchStreamOptions,
   type SolEnrichClient,
   type SolEnrichClientOptions,
   type SolEnrichResponse,

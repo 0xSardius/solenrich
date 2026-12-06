@@ -211,4 +211,41 @@ describe('solenrich SDK', () => {
     expect(sol.spendSummary().callsLastHour).toBe(1); // recorded ONLY once!
     expect(sol.spendSummary().spentLastHourUsd).toBe(0.002);
   });
+
+  test('getMppSessionInfo and watchPositions stream typed SSE events cleanly', async () => {
+    const mockFetch: FetchLike = async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/mpp/sessions')) {
+        return new Response(
+          JSON.stringify({ enabled: true, protocol: 'mpp', method: 'solana', intent: 'session', cap_usd: 50 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/streams/position-watch')) {
+        const sse = [
+          'event: snapshot\nid: tick-1\ndata: {"type":"snapshot","tick":1}\n\n',
+          'event: lp_pull\nid: tick-2\ndata: {"type":"lp_pull","tick":2,"summary":"LP down 30%"}\n\n',
+          'event: done\ndata: [DONE]\n\n',
+        ].join('');
+        return new Response(sse, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        });
+      }
+      return new Response('Not found', { status: 404 });
+    };
+
+    const sol = await createSolEnrichClient({ baseFetch: mockFetch });
+    const info = await sol.getMppSessionInfo();
+    expect(info.enabled).toBe(true);
+    expect(info.method).toBe('solana');
+
+    const events = [];
+    for await (const ev of sol.watchPositions({ mints: ['DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'] })) {
+      events.push(ev);
+    }
+    expect(events.map((e) => e.event)).toEqual(['snapshot', 'lp_pull', 'done']);
+    expect(events[1].data.summary).toBe('LP down 30%');
+    expect(events[2].data).toBe('[DONE]');
+  });
 });

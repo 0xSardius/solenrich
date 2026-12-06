@@ -14,6 +14,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
+      - run: bunx tsc -p packages/solenrich/tsconfig.json --noEmit
 
   unit-tests:
     runs-on: ubuntu-latest
@@ -66,6 +67,10 @@ jobs:
       - run: bun test test/provenance.test.ts
       # Milestone 2: unified solenrich npm SDK (53 endpoints, TTL dedup, SpendGuard, retry, provenance).
       - run: bun test test/sdk-client.test.ts
+      # Milestone 4: Solana native MPP Session Channels (Redis SessionStore, multi-tier vouchers, commit).
+      - run: bun test test/mpp-session.test.ts
+      # Milestone 5: Position Guard metered SSE stream (/streams/position-watch + MeteredSseSession).
+      - run: bun test test/position-watch-stream.test.ts
       # Fail-closed paywall (2026-10-31): production without x402 middleware returns 503, never free data.
       - run: bun test test/payment-guard.test.ts
       # audace-intent-check (2026-11-01): direction, snapshot clock, fail-closed buys, mainnet rules.

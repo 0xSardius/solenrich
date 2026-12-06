@@ -329,6 +329,15 @@ export function extractSettlementMeta(
     }
   }
   if (mppAuthHeader?.startsWith('Payment ')) {
+    // Distinguish Solana MPP session credentials from Stripe MPP charge credentials
+    try {
+      const token = mppAuthHeader.slice('Payment '.length).trim().replace(/-/g, '+').replace(/_/g, '/');
+      const decoded = JSON.parse(Buffer.from(token, 'base64').toString('utf8')) as Record<string, any>;
+      const method = decoded?.challenge?.method ?? decoded?.method;
+      if (typeof method === 'string' && method.toLowerCase() === 'solana') {
+        return { settlementTx: null, paymentRail: 'mpp-session' };
+      }
+    } catch { /* fall back to mpp-stripe */ }
     return { settlementTx: null, paymentRail: 'mpp-stripe' };
   }
   return { settlementTx: null, paymentRail: 'free' };

@@ -58,3 +58,21 @@ All 51 tools stay automatically synced with `https://api.solenrich.com/mcp`.
 ```bash
 npx -y solenrich check DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
 ```
+
+## Solana MPP Sessions & Metered Position Guard Stream
+
+For high-volume loops or live position monitoring, SolEnrich supports native Solana MPP Session Channels (`@solana/mpp`) and a metered SSE Position Guard stream (`POST /streams/position-watch`):
+
+```typescript
+const sessionInfo = await sol.getMppSessionInfo();
+console.log(sessionInfo.operator, sessionInfo.routes?.commit);
+
+for await (const ev of sol.watchPositions(
+  { mints: ['DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'], poll_interval_sec: 30 },
+  { fetch: mySolanaSessionFetch }, // e.g. createSessionFetch() from @solana/mpp/client
+)) {
+  if (ev.event === 'lp_pull' || ev.event === 'verdict_flip' || ev.event === 'whale_exodus') {
+    console.warn('[POSITION ALERT]', ev.event, ev.data.summary);
+  }
+}
+```

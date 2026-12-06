@@ -12,5 +12,47 @@
       "type": "streamable-http",
       "url": "https://api.solenrich.com/mcp"
     }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "solenrich",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "SOLANA_PRIVATE_KEY",
+          "description": "Solana wallet private key (base58 or 64-byte JSON array) used for local x402 USDC payments",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "EVM_PRIVATE_KEY",
+          "description": "Optional Base (EVM) private key (0x...) for Base USDC x402 payments",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "SOLENRICH_MAX_USD_PER_CALL",
+          "description": "Local per-call USDC spend cap (default 0.25)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "SOLENRICH_MAX_USD_PER_HOUR",
+          "description": "Local hourly USDC spend cap (default 5.00)",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
   ]
 }

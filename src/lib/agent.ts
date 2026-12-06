@@ -3,6 +3,16 @@ import { blockTaskRoutes } from "./tasks-guard";
 import { paymentsRequired, paywallClosedMiddleware, skipX402ForMpp } from "./payment-guard";
 import { extractClientIp, sanitizeErrorMessage, timingSafeBearerMatch } from "./security";
 import { ProvenanceSigner, detectDegradedBody, extractSettlementMeta } from "./provenance";
+import {
+  createSolanaMppSessionSystem,
+  isSolanaMppCredential,
+  shouldRouteToSolanaSession,
+  type SolanaMppSessionSystem,
+} from "./mpp-session";
+import {
+  createPositionWatchStream,
+  POSITION_WATCH_OPEN_USD,
+} from "./position-watch-stream";
 import { createAgent } from "@lucid-agents/core";
 import { http } from "@lucid-agents/http";
 // NOTE: Lucid's payments plugin only supports EVM (ExactEvmScheme).
@@ -414,6 +424,8 @@ const EVM_PAY_TO = process.env.EVM_PAY_TO ?? "";
 const BASE_ACCEPTS_ENABLED = PAYMENTS_ENABLED && EVM_PAY_TO !== "";
 // Set true once the MPP charge handlers are installed (see skipX402ForMpp).
 let mppActive = false;
+// Set once Solana native MPP session channels are installed (Milestone 4).
+let solanaSessionSystem: SolanaMppSessionSystem | null = null;
 
 // Build x402 resource server eagerly so we can catch auth/network failures before
 // the process enters its restart loop. If init fails we log and fall back to
@@ -618,8 +630,13 @@ if (PAYMENTS_ENABLED && resourceServer) {
   // Authorization: Payment → skip x402 ONLY when MPP is installed (mppActive);
   // otherwise x402 handles the request, so a stray header cannot skip payment.
   app.use("/entrypoints/*", async (c, next) => {
+    if (shouldRouteToSolanaSession((n) => c.req.header(n), !!solanaSessionSystem)) {
+      // Solana MPP session challenge request or session voucher credential
+      await next();
+      return;
+    }
     if (skipX402ForMpp(c.req.header('authorization'), mppActive)) {
-      // MPP credential present — skip x402, let MPP middleware handle
+      // Stripe MPP credential present — skip x402, let MPP middleware handle
       await next();
       return;
     }
@@ -629,6 +646,33 @@ if (PAYMENTS_ENABLED && resourceServer) {
   });
 
   console.log(`[x402] Payment middleware enabled on ${Object.keys(x402Routes).length} endpoints — ${PAYMENT_NETWORK}, payTo: ${PAY_TO}; settle-first on ${SETTLE_FIRST_ENDPOINTS.size}: ${[...SETTLE_FIRST_ENDPOINTS].join(', ')}`);
+
+  // --- Solana Native MPP Session Channels (Milestone 4) ---
+  // Active whenever MPP_SECRET_KEY + PAY_TO are configured. Uses dedicated
+  // MPP_SOLANA_OPERATOR_KEY if provided (keeps payout wallet isolated).
+  if (process.env.MPP_SECRET_KEY && PAY_TO) {
+    try {
+      const capUsd = Number(process.env.MPP_SOLANA_CAP_USD ?? '50');
+      const closeDelayMin = Number(process.env.MPP_SOLANA_CLOSE_DELAY_MIN ?? '30');
+      solanaSessionSystem = await createSolanaMppSessionSystem({
+        secretKey: process.env.MPP_SECRET_KEY,
+        recipient: PAY_TO,
+        operatorPrivateKey: process.env.MPP_SOLANA_OPERATOR_KEY,
+        operatorAddress: process.env.MPP_SOLANA_OPERATOR_ADDRESS,
+        network: process.env.PAYMENT_NETWORK === 'devnet' ? 'devnet' : 'mainnet',
+        capUsd: Number.isFinite(capUsd) && capUsd > 0 ? capUsd : 50,
+        closeDelayMs: Number.isFinite(closeDelayMin) && closeDelayMin >= 0 ? closeDelayMin * 60_000 : 30 * 60_000,
+        cache,
+      });
+      for (const [key, price] of Object.entries(PRICING)) {
+        app.use(`/entrypoints/${key}/invoke`, solanaSessionSystem.middlewareFor(key, price));
+      }
+      console.log(`[mpp-session] Solana MPP Session Channels enabled on ${Object.keys(PRICING).length} endpoints — network=${solanaSessionSystem.info.network}, cap=$${solanaSessionSystem.info.cap_usd} USDC, operator=${solanaSessionSystem.info.operator}`);
+    } catch (err) {
+      console.error('[mpp-session] Failed to initialize Solana MPP sessions — continuing without sessions:', err instanceof Error ? err.message : err);
+      solanaSessionSystem = null;
+    }
+  }
 
   // --- MPP Payment Middleware (Stripe fiat fallback on all endpoints) ---
 
@@ -667,9 +711,8 @@ if (PAYMENTS_ENABLED && resourceServer) {
         // enriched 200. This also preserves x402's 402 challenge on the first
         // request (no-payment-yet case), so the client gets the right feePayer.
         app.use(`/entrypoints/${key}/invoke`, async (c, next) => {
-          const hasMppCredential = c.req
-            .header('authorization')
-            ?.startsWith('Payment ');
+          const auth = c.req.header('authorization');
+          const hasMppCredential = auth?.startsWith('Payment ') && !isSolanaMppCredential(auth);
           if (!hasMppCredential) return next();
           return mppHandler(c, next);
         });
@@ -1685,6 +1728,7 @@ app.get('/status', async (c) => {
       required: PAYMENTS_REQUIRED,
       paywall: PAYWALL_CLOSED ? 'closed' : (PAYMENTS_ENABLED && resourceServer ? 'installed' : 'off'),
       mpp: mppActive,
+      solana_mpp_sessions: !!solanaSessionSystem,
       facilitator: facilitatorState,
       facilitator_checked_at: facilitatorProbe.at ? new Date(facilitatorProbe.at).toISOString() : null,
       settlement_failures_today: settleFailures.today,
@@ -2025,6 +2069,81 @@ app.get('/.well-known/signing-key.json', (c) => {
   });
 });
 
+// --- Solana MPP Session lifecycle & discovery routes (Milestone 4) ---
+app.use('/mpp/sessions*', cors({
+  origin: '*',
+  allowMethods: ['GET', 'POST', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-Payment-Protocol', 'X-MPP-Intent'],
+  exposeHeaders: ['WWW-Authenticate', 'Payment-Receipt', 'X-SolEnrich-Receipt', 'X-SolEnrich-Signature'],
+}));
+
+app.get('/mpp/sessions', (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  if (!solanaSessionSystem) {
+    return c.json({
+      enabled: false,
+      protocol: 'mpp',
+      method: 'solana',
+      intent: 'session',
+      message: 'Solana MPP sessions require PAYMENTS_ENABLED=true, AGENT_WALLET_ADDRESS, and MPP_SECRET_KEY.',
+    });
+  }
+  return c.json(solanaSessionSystem.info);
+});
+
+// Public commit endpoint: cryptographically authenticated by the client's
+// Ed25519-signed cumulative voucher against the channel's authorizedSigner.
+// Delivery reservations are created server-side inside authenticated stream
+// handlers (never exposed unauthenticated).
+app.post('/mpp/sessions/commit', async (c) => {
+  if (!solanaSessionSystem) return c.json({ error: 'Solana MPP sessions are not enabled' }, 503);
+  return solanaSessionSystem.routes.commit(c.req.raw);
+});
+
+// --- Flagship Metered SSE Stream: Position Guard (Milestone 5) ---
+const positionWatchStream = createPositionWatchStream({
+  analyzer: exitSignalAnalyzer,
+  getSessionSystem: () => solanaSessionSystem,
+  commitUrl: 'https://api.solenrich.com/mpp/sessions/commit',
+});
+
+app.use('/streams/*', cors({
+  origin: '*',
+  allowMethods: ['GET', 'POST', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-Payment-Protocol', 'X-MPP-Intent'],
+  exposeHeaders: ['WWW-Authenticate', 'Payment-Receipt'],
+}));
+
+app.get('/streams/position-watch', (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  return c.json(positionWatchStream.discoveryDoc());
+});
+
+if (solanaSessionSystem) {
+  const positionWatchMppMw = solanaSessionSystem.middlewareFor(
+    'position-watch-stream',
+    POSITION_WATCH_OPEN_USD,
+    { requireSession: true },
+  );
+  app.use('/streams/position-watch', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    return positionWatchMppMw(c, next);
+  });
+} else if (PAYMENTS_ENABLED || PAYWALL_CLOSED) {
+  app.use('/streams/position-watch', async (c, next) => {
+    if (c.req.method !== 'POST') return next();
+    return c.json(
+      {
+        error: 'Solana MPP sessions are required for /streams/position-watch (set MPP_SECRET_KEY + AGENT_WALLET_ADDRESS).',
+      },
+      503,
+    );
+  });
+}
+
+app.post('/streams/position-watch', (c) => positionWatchStream.handler(c));
+console.log('[streams] Metered Position Guard SSE available at POST /streams/position-watch');
+
 app.get("/agent-card-extended", (c) => {
   return c.json({
     capabilities: [
@@ -2033,6 +2152,7 @@ app.get("/agent-card-extended", (c) => {
       "transaction-parsing",
       "risk-scoring",
       "llm-optimized-data",
+      "metered-position-watch",
     ],
     chains: ["solana"],
     formats: ["json", "llm", "both"],
@@ -2049,6 +2169,9 @@ app.get("/agent-card-extended", (c) => {
       networks: [PAYMENT_NETWORK, ...(BASE_ACCEPTS_ENABLED ? ["base"] : [])],
       facilitator: process.env.FACILITATOR_URL ?? "https://api.cdp.coinbase.com/platform/v2/x402",
     },
+    mpp_sessions: solanaSessionSystem
+      ? solanaSessionSystem.info
+      : { enabled: false, protocol: 'mpp', method: 'solana', intent: 'session' },
     provenance: {
       enabled: !!provenanceSigner,
       signing_key_url: "https://api.solenrich.com/.well-known/signing-key.json",
@@ -2080,6 +2203,8 @@ app.use('/mcp', cors({
     'payment-signature',
     'x-payment',
     'authorization',
+    'x-payment-protocol',
+    'x-mpp-intent',
     'x-mcp-payment-mode',
     'access-control-expose-headers',
   ],
@@ -2090,6 +2215,10 @@ app.use('/mcp', cors({
     'x-payment-required',
     'payment-response',
     'x-payment-response',
+    'www-authenticate',
+    'payment-receipt',
+    'x-solenrich-receipt',
+    'x-solenrich-signature',
   ],
 }));
 
@@ -2109,6 +2238,8 @@ const MCP_FORWARD_HEADERS = [
   'payment-signature',
   'x-payment',
   'authorization',
+  'x-payment-protocol',
+  'x-mpp-intent',
   'user-agent',
   'x-forwarded-for',
 ] as const;
