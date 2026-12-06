@@ -41,10 +41,11 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "type-check": "tsc -p tsconfig.json --noEmit"
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@solana/kit": ">=5.5.1",
+    "@solana/kit": "^6.10.0",
     "@x402/core": "2.17.0",
     "@x402/fetch": "2.17.0",
     "@x402/svm": "2.17.0"
@@ -53,7 +54,7 @@
     "@solana/mpp": "^0.7.0",
     "@x402/evm": "^2.4.0",
     "mppx": "^0.22.7",
-    "viem": "^2.0.0"
+    "viem": "^2.57.19"
   },
   "peerDependenciesMeta": {
     "@solana/mpp": {
