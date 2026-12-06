@@ -5,7 +5,7 @@ import { DefiLlamaClient } from '../src/sources/defi-llama';
 import { HyperliquidAnalyzer, HyperliquidUnavailableError } from '../src/enrichers/hyperliquid-analyzer';
 import { PerpsCrossVenueAnalyzer, findCarryOpportunities, phoenixQuote } from '../src/enrichers/perps-cross-venue';
 import { venueFee, PerpsVenueComparator } from '../src/enrichers/perps-venue-comparison';
-import { sampleActivity, tvlChainSum } from '../src/enrichers/protocol-analyzer';
+import { ProtocolAnalyzer, sampleActivity, tvlChainSum } from '../src/enrichers/protocol-analyzer';
 
 const noCache = { get: async () => null, set: async () => {} } as any;
 const jupiterMarket = (shortApr: number | null) => ({
@@ -131,6 +131,33 @@ describe('TVL chain sum', () => {
   test('per-chain category keys (Solana-staking) are not chains — Raydium reads 100% Solana', () => {
     expect(tvlChainSum({ Solana: 803_698_623, 'Solana-staking': 58_567_295, staking: 58_567_295 })).toBe(803_698_623);
     expect(tvlChainSum({ Solana: 10, Ethereum: 5, 'Ethereum-borrowed': 3, borrowed: 3 })).toBe(15);
+  });
+
+  test('Jupiter resolves to parent DeFiLlama slug "jupiter" (not empty "jupiter-aggregator") and matches jupiter-* yield pools', async () => {
+    let requestedSlug = '';
+    const fakeLlama = {
+      getProtocolTvl: async (slug: string) => {
+        requestedSlug = slug;
+        return {
+          name: 'Jupiter',
+          slug: 'jupiter',
+          category: 'DeFi',
+          tvl: 1_356_000_000,
+          chains: { Solana: 1_356_000_000, 'Solana-borrowed': 838_000_000, borrowed: 838_000_000 },
+        };
+      },
+      getYields: async () => [
+        { pool: 'jlp', chain: 'Solana', project: 'jupiter-perpetual-exchange', symbol: 'JLP', tvlUsd: 900_000_000, apy: 22.5 },
+        { pool: 'jup-sol', chain: 'Solana', project: 'jupiter-staked-sol', symbol: 'jupSOL', tvlUsd: 350_000_000, apy: 7.4 },
+      ],
+    } as any;
+    const fakeHelius = { getSignaturesForAddress: async () => [] } as any;
+    const out = await new ProtocolAnalyzer(fakeLlama, fakeHelius, noCache).enrich('jupiter', true);
+    expect(requestedSlug).toBe('jupiter');
+    expect(out.tvl.total_usd).toBe(1_356_000_000);
+    expect(out.tvl.solana_dominance_pct).toBe(100);
+    expect(out.health_signals.tvl_tier).toBe('mega');
+    expect(out.yields?.pool_count).toBe(2);
   });
 });
 

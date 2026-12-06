@@ -31,7 +31,7 @@ const PROTOCOL_REGISTRY: ProtocolEntry[] = [
   { slug: 'orca',      name: 'Orca',             programId: 'whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc', defiLlamaSlug: 'orca' },
   { slug: 'marginfi',  name: 'marginfi',         programId: 'MFv2hWf31Z9kbCa1snEPYctwafyhdvnV7FZnsebVacA', defiLlamaSlug: 'marginfi' },
   { slug: 'drift',     name: 'Drift Protocol',   programId: 'dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH', defiLlamaSlug: 'drift' },
-  { slug: 'jupiter',   name: 'Jupiter',          programId: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4', defiLlamaSlug: 'jupiter-aggregator' },
+  { slug: 'jupiter',   name: 'Jupiter',          programId: 'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4', defiLlamaSlug: 'jupiter' },
   { slug: 'kamino',    name: 'Kamino Finance',   programId: '6LtLpnUFNByNXLyCoK9wA2MykKAmQNZKBdY8s47dehDc', defiLlamaSlug: 'kamino' },
   { slug: 'marinade',  name: 'Marinade Finance', programId: 'MarBmsSgKXdrN1egZf5sqe1TMai9K1rChYNDJgjq7aD', defiLlamaSlug: 'marinade-finance' },
   { slug: 'jito',      name: 'Jito',             programId: 'Jito4APyf642JPZPx3hGc6WWJ8zPKtRbRs4P815Awbb', defiLlamaSlug: 'jito' },
