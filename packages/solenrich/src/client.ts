@@ -310,13 +310,22 @@ export async function createSolEnrichClient(opts: SolEnrichClientOptions = {}): 
 
     if (evmSecret) {
       const hexKey = (evmSecret.startsWith('0x') ? evmSecret : `0x${evmSecret}`) as `0x${string}`;
-      const [{ createPublicClient, http }, { base }, { privateKeyToAccount }, { toClientEvmSigner }, { ExactEvmScheme }] = await Promise.all([
-        import('viem'),
-        import('viem/chains'),
-        import('viem/accounts'),
-        import('@x402/evm'),
-        import('@x402/evm/exact/client'),
-      ]);
+      let evmMods: [any, any, any, any, any];
+      try {
+        evmMods = await Promise.all([
+          import('viem'),
+          import('viem/chains'),
+          import('viem/accounts'),
+          import('@x402/evm'),
+          import('@x402/evm/exact/client'),
+        ]);
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        throw new Error(
+          `Base (EVM) payments require optional peer packages (@x402/evm and viem). Install them with: npm install @x402/evm viem (${detail})`,
+        );
+      }
+      const [{ createPublicClient, http }, { base }, { privateKeyToAccount }, { toClientEvmSigner }, { ExactEvmScheme }] = evmMods;
       const account = privateKeyToAccount(hexKey);
       const publicClient = createPublicClient({
         chain: base,

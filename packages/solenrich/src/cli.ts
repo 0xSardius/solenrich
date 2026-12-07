@@ -124,21 +124,32 @@ async function runQuickCheck(mint: string | undefined): Promise<void> {
     return;
   }
 
+  const dryRun = process.env.SOLENRICH_DRY_RUN?.toLowerCase() === 'true';
   const sol = await createSolEnrichClient({
     baseUrl,
     solanaPrivateKey: process.env.SOLANA_PRIVATE_KEY,
     solanaRpcUrl: process.env.SOLANA_RPC_URL,
     heliusApiKey: process.env.HELIUS_API_KEY,
     evmPrivateKey: process.env.EVM_PRIVATE_KEY,
+    baseRpcUrl: process.env.BASE_RPC_URL,
     maxUsdPerCall: parseEnvNumber(process.env.SOLENRICH_MAX_USD_PER_CALL, 0.25),
     maxUsdPerHour: parseEnvNumber(process.env.SOLENRICH_MAX_USD_PER_HOUR, 1.0),
+    dryRun,
     verifyProvenance: true,
   });
 
-  const res = await sol.dueDiligence({ mint, format: 'both' });
-  console.log(res.output?.llm_summary ?? JSON.stringify(res.output, null, 2));
-  if (res.provenance?.valid) {
-    console.error(`\n[verified] Ed25519 receipt kid=${res.provenance.receipt?.kid} tx=${res.provenance.receipt?.settlement_tx ?? 'n/a'}`);
+  try {
+    const res = await sol.dueDiligence({ mint, format: 'both' });
+    console.log(res.output?.llm_summary ?? JSON.stringify(res.output, null, 2));
+    if (res.provenance?.valid) {
+      console.error(`\n[verified] Ed25519 receipt kid=${res.provenance.receipt?.kid} tx=${res.provenance.receipt?.settlement_tx ?? 'n/a'}`);
+    }
+  } catch (err) {
+    if (err instanceof SpendCapError) {
+      console.error(`[solenrich] ${err.message}`);
+      process.exit(dryRun ? 0 : 1);
+    }
+    throw err;
   }
 }
 
