@@ -500,9 +500,13 @@
         </button>
         <div class="sidebar-body">
           <ul>
+            <li><a href="https://www.npmjs.com/package/solenrich" target="_blank" rel="noopener">npm: solenrich</a></li>
             <li><a href="https://api.solenrich.com/openapi.json" target="_blank">openapi.json</a></li>
             <li><a href="https://api.solenrich.com/llms.txt" target="_blank">llms.txt</a></li>
             <li><a href="https://api.solenrich.com/.well-known/x402" target="_blank">.well-known/x402</a></li>
+            <li><a href="https://api.solenrich.com/.well-known/signing-key.json" target="_blank">signing-key.json</a></li>
+            <li><a href="https://api.solenrich.com/mpp/sessions" target="_blank">MPP sessions</a></li>
+            <li><a href="https://api.solenrich.com/streams/position-watch" target="_blank">Position Guard SSE</a></li>
             <li><a href="https://api.solenrich.com/mcp" target="_blank">MCP server</a></li>
           </ul>
         </div>
@@ -711,25 +715,40 @@
     -H <span class="str">"Content-Type: application/json"</span> \\
     -H <span class="str">"X-Payment: &lt;base64 x402 token&gt;"</span> \\
     -d <span class="str">'{"mint":"...","format":"both"}'</span></div>
-          <p>Building with Claude Code, Cursor, or Codex? Install the SolEnrich skill, or connect directly over Paid MCP:</p>
-          <div class="code-block"><span class="dim"># Agent skill (Claude Code, Cursor, Codex)</span>
-<span class="dim">$</span> npx skills add 0xSardius/solenrich --skill solenrich
+          <p>Fastest path for Node/TypeScript agents, Claude Desktop, Claude Code, or Cursor &mdash; use the official <a href="https://www.npmjs.com/package/solenrich" target="_blank" rel="noopener"><code>solenrich</code></a> npm package (typed SDK, pre-sign SpendGuard caps, default-on TTL dedup cache, and Ed25519 receipt verification):</p>
+          <div class="code-block"><span class="dim"># Install typed TypeScript/Node SDK</span>
+<span class="dim">$</span> npm install solenrich
 
-<span class="dim"># Local Paid MCP (stdio with spend caps)</span>
-<span class="dim">$</span> SOLANA_PRIVATE_KEY=&lt;key&gt; SOLENRICH_MAX_USD_PER_HOUR=1.00 bun run mcp</div>
+<span class="dim"># Zero-clone Paid MCP server (Claude Desktop, Claude Code, Cursor)</span>
+<span class="dim">$</span> SOLANA_PRIVATE_KEY=&lt;key&gt; SOLENRICH_MAX_USD_PER_HOUR=1.00 npx -y solenrich mcp
 
-          <h2 id="payment">Payment</h2>
-          <p>SolEnrich supports two payment protocols on every paid endpoint and on <code>POST /mcp</code>:</p>
+<span class="dim"># Instant terminal token safety check ($0.02 paid, or free demo without a key)</span>
+<span class="dim">$</span> npx -y solenrich check DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
+
+<span class="dim"># Agent skill (Claude Code, Cursor, Codex)</span>
+<span class="dim">$</span> npx skills add 0xSardius/solenrich --skill solenrich</div>
+
+          <h2 id="payment">Payment, Sessions &amp; Provenance</h2>
+          <p>SolEnrich supports three payment rails on every paid endpoint and on <code>POST /mcp</code>, plus Ed25519 signed provenance receipts on every HTTP 200 response:</p>
           <div class="info-grid">
             <div class="info-pill">
               <div class="info-pill-label">x402 (default)</div>
               <div class="info-pill-value">USDC on Solana or Base</div>
             </div>
             <div class="info-pill">
+              <div class="info-pill-label">Solana MPP Sessions</div>
+              <div class="info-pill-value">Off-chain vouchers · X-Payment-Protocol: mpp-session</div>
+            </div>
+            <div class="info-pill">
               <div class="info-pill-label">MPP / Stripe</div>
               <div class="info-pill-value">Fiat cards · Authorization: Payment</div>
             </div>
+            <div class="info-pill">
+              <div class="info-pill-label">Ed25519 Receipts</div>
+              <div class="info-pill-value">X-SolEnrich-Receipt &amp; X-SolEnrich-Signature</div>
+            </div>
           </div>
+          <p>Verify receipts against <a href="https://api.solenrich.com/.well-known/signing-key.json" target="_blank" rel="noopener"><code>GET /.well-known/signing-key.json</code></a> (or pass <code>{ verifyProvenance: true }</code> in the <code>solenrich</code> SDK). For continuous monitoring of 1&ndash;10 held mints (LP pulls, whale exodus, exit-signal flips), connect to the metered Position Guard SSE stream at <a href="https://api.solenrich.com/streams/position-watch" target="_blank" rel="noopener"><code>POST /streams/position-watch</code></a> (discovery at <a href="https://api.solenrich.com/mpp/sessions" target="_blank" rel="noopener"><code>GET /mpp/sessions</code></a>).</p>
           <p>${docs.payment ? escapeHTML(typeof docs.payment === 'string' ? docs.payment : JSON.stringify(docs.payment)) : 'Settlement is on-chain via the Coinbase CDP facilitator. Verifiable at <a href="https://www.x402scan.com/server/d9814c54-6fa6-4fa7-8b01-43a0ffbc7641" target="_blank">x402scan</a>.'}</p>
           <p class="paycheck">Independently monitored by Lumière PayCheck, which makes real test payments and watches uptime and the payout wallet:
             <a href="https://lumierepaycheck.org/e?url=https%3A%2F%2Fapi.solenrich.com%2Fentrypoints%2Fstonk-yield%2Finvoke" target="_blank" rel="noopener"><img src="https://lumierepaycheck.org/badge?url=https%3A%2F%2Fapi.solenrich.com%2Fentrypoints%2Fstonk-yield%2Finvoke" alt="Lumière PayCheck grade for stonk-yield" width="135" height="20" loading="lazy" style="vertical-align:middle"></a></p>

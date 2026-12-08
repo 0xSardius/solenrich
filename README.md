@@ -5,17 +5,48 @@ Onchain intelligence for Solana agents. An agent sends one request, pays a small
 Verdicts instead of raw data: SAFE / CAUTION / RISKY for a token, EXIT / DERISK / HOLD for a position, PAYING / STALE / NEVER for a StonkFun reward coin, ESTABLISHED / SERIAL_LAUNCHER for a coin's creator, RISK_ON / NEUTRAL / RISK_OFF for a market. Scoring is deterministic (no LLM in the pipeline), so the same input gives the same answer. Suites cover wallets and tokens, memecoin trenches (entry and exit), smart money, perps across six venues, and StonkFun reward coins. Every endpoint is also a tool on the MCP server.
 
 **Live API:** https://api.solenrich.com/
-**Landing Page:** https://solenrich.com
+**Landing Page:** https://www.solenrich.com
+**npm SDK & Paid MCP CLI:** https://www.npmjs.com/package/solenrich
 **Docs (agent-readable):** https://api.solenrich.com/docs
 
 ## Quick Start
+
+### 1. Official npm SDK & Zero-Clone Paid MCP (`solenrich@1.0.0`)
+
+```bash
+# Typed TypeScript/Node SDK (SpendGuard caps, TTL dedup cache, Ed25519 receipt verify)
+npm install solenrich
+
+# Zero-clone Paid MCP server for Claude Desktop, Claude Code, or Cursor (51 tools)
+SOLANA_PRIVATE_KEY=<key> SOLENRICH_MAX_USD_PER_HOUR=1.00 npx -y solenrich mcp
+
+# Instant terminal safety check ($0.02 paid, or free demo without a key)
+npx -y solenrich check DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
+```
+
+```typescript
+import { createSolEnrichClient } from 'solenrich';
+
+const sol = await createSolEnrichClient({
+  solanaPrivateKey: process.env.SOLANA_PRIVATE_KEY,
+  solanaRpcUrl: process.env.SOLANA_RPC_URL,
+  maxUsdPerHour: 1.0,
+  verifyProvenance: true,
+});
+
+const dd = await sol.dueDiligence({ mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' });
+console.log(dd.output.verdict, dd.provenance?.valid);
+```
+
+### 2. Direct HTTP / cURL
 
 ```bash
 # Health check
 curl https://api.solenrich.com/health
 
-# Agent card (A2A discovery)
+# Agent card (A2A discovery) & Ed25519 signing key
 curl https://api.solenrich.com/.well-known/agent.json
+curl https://api.solenrich.com/.well-known/signing-key.json
 
 # List all 53 endpoints (52 paid + 1 free)
 curl https://api.solenrich.com/entrypoints
@@ -29,14 +60,12 @@ curl -X POST https://api.solenrich.com/demo/enrich \
   -d '{"address":"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"}'
 ```
 
-## How payment works
+## How payment, sessions & provenance work
 
-1. The agent calls an endpoint with no payment.
-2. SolEnrich answers `402 Payment Required` with a `payment-required` header: the price, the USDC pay-to address on Solana and on Base, and a real example of the response.
-3. The agent signs a USDC transfer for that price and repeats the call with the payment attached (any x402 client does this; see `skills/solenrich/examples/x402/`).
-4. The Coinbase CDP facilitator settles the payment on-chain, and SolEnrich returns the answer.
-
-Endpoints that can run longer than about 20 seconds settle the payment before the work starts, so a slow run never loses the payment. Payments are visible on [x402scan](https://www.x402scan.com/server/d9814c54-6fa6-4fa7-8b01-43a0ffbc7641).
+1. **x402 (default, per-call):** Call any paid endpoint without payment → SolEnrich answers `402 Payment Required` with `Payment-Required` (price, Solana & Base USDC pay-to addresses, schema). Sign a USDC transfer and retry; Coinbase CDP settles on-chain and returns the answer. Visible on [x402scan](https://www.x402scan.com/server/d9814c54-6fa6-4fa7-8b01-43a0ffbc7641).
+2. **Solana MPP Session Channels (continuous / high-volume):** Send `X-Payment-Protocol: mpp-session` on any paid route (or inspect `GET https://api.solenrich.com/mpp/sessions`) to open a reusable Solana payment channel and pay per call with off-chain cumulative vouchers. Also powers the flagship metered **Position Guard SSE stream** (`POST /streams/position-watch`) monitoring 1–10 held mints for LP pulls, whale exodus, and exit-signal flips.
+3. **Ed25519 Signed Provenance Receipts:** Every HTTP 200 response emits `X-SolEnrich-Receipt` and `X-SolEnrich-Signature` headers signed by a dedicated zero-funds attestation key published at `GET /.well-known/signing-key.json`.
+4. **Settle-first protection:** Endpoints that can run longer than ~20 seconds settle before work starts so slow runs never drop payment.
 
 ## Endpoints
 

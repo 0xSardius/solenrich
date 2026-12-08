@@ -1534,7 +1534,9 @@
         <span class="proof-divider">·</span>
         <span class="proof-item">Registered on 8004-solana</span>
         <span class="proof-divider">·</span>
-        <span class="proof-item">MCP for Claude &amp; Cursor</span>
+        <span class="proof-item"><a href="https://www.npmjs.com/package/solenrich" target="_blank" rel="noopener"><code>npm i solenrich</code></a> &amp; Paid MCP</span>
+        <span class="proof-divider">·</span>
+        <span class="proof-item">Ed25519 signed receipts</span>
       </div>
     </div>
   </div>
@@ -2307,22 +2309,22 @@ the current leg, not to the move."</div>
         <div class="step reveal">
           <div class="step-number">2</div>
           <h3 class="step-title">Pay your way</h3>
-          <p class="step-desc">USDC on Solana or Base via x402, or credit cards via MPP/Stripe. Same price on every network — the agent picks.</p>
+          <p class="step-desc">USDC on Solana or Base via x402, reusable Solana MPP session channels for high-volume loops and streams, or cards via MPP/Stripe.</p>
           <div class="step-code">
             <span style="color: var(--accent-warm);">402</span> Payment Required<br>
             <span style="color: var(--text-muted);">x402: USDC on Solana or Base</span><br>
-            <span style="color: var(--text-muted);">MPP: Stripe cards</span>
+            <span style="color: var(--text-muted);">MPP: Solana sessions &amp; Stripe</span>
           </div>
         </div>
 
         <div class="step reveal">
           <div class="step-number">3</div>
           <h3 class="step-title">Get an answer to act on</h3>
-          <p class="step-desc">JSON your code can branch on, or a short plain-English briefing to drop into an LLM's context.</p>
+          <p class="step-desc">JSON your code can branch on, or a short plain-English briefing &mdash; every 200 response carries an Ed25519 provenance receipt.</p>
           <div class="step-code">
             <span style="color: var(--sol-green);">200</span> { "risk_score": 0.12,<br>
-            <span style="color: var(--text-muted);">&nbsp;&nbsp;"risk_level": "LOW",</span><br>
-            <span style="color: var(--text-muted);">&nbsp;&nbsp;"top1_pct": 12.4 }</span>
+            <span style="color: var(--text-muted);">&nbsp;&nbsp;"risk_level": "LOW" }</span><br>
+            <span style="color: var(--text-muted);">X-SolEnrich-Signature: &lt;ed25519&gt;</span>
           </div>
         </div>
       </div>
@@ -2547,7 +2549,7 @@ Well-distributed supply.</span></div>
             <li><span class="compare-dim">Positioning</span>Pre-synthesized briefings, not raw data</li>
             <li><span class="compare-dim">Pricing</span>$0.001–$0.25 per call, pay-as-you-go</li>
             <li><span class="compare-dim">Audience</span>Autonomous agents &amp; LLMs</li>
-            <li><span class="compare-dim">Agent payments</span>x402 on Solana or Base, MPP cards, MCP</li>
+            <li><span class="compare-dim">Agent payments</span>x402 (Solana &amp; Base), Solana MPP sessions, Stripe, MCP</li>
           </ul>
         </div>
       </div>
@@ -2555,25 +2557,26 @@ Well-distributed supply.</span></div>
     </div>
   </section>
 
-  <!-- ===== MCP ===== -->
+  <!-- ===== MCP & SDK ===== -->
   <section class="mcp-section">
     <div class="container">
       <div class="reveal">
-        <div class="section-label">Paid MCP</div>
-        <h2 class="section-title">Works with Claude Desktop, Claude Code &amp; Cursor</h2>
+        <div class="section-label">Paid MCP &amp; npm SDK</div>
+        <h2 class="section-title">One command for Claude, Cursor &amp; TypeScript agents</h2>
       </div>
 
       <div class="mcp-layout reveal">
         <div class="mcp-info">
-          <h3>Pay per tool call over x402</h3>
+          <h3>Zero-clone Paid MCP + typed buyer SDK</h3>
           <p>
-            Point any x402-capable MCP client at <code>https://api.solenrich.com/mcp</code> — unpaid calls return
-            HTTP 402 with <code>Payment-Required</code> so standard clients settle in USDC on Solana or Base
-            automatically (or pass <code>_meta["x402/payment"]</code>).
+            Run <code>npx -y solenrich mcp</code> in Claude Desktop, Claude Code, or Cursor &mdash; no git clone or Bun needed.
+            All 51 tools load dynamically from <code>https://api.solenrich.com/mcp</code>, protected by pre-sign
+            <code>SpendGuard</code> per-call and hourly USDC caps.
           </p>
           <p style="color: var(--text-muted); font-size: 13px;">
-            Using Claude Desktop, Claude Code, or Cursor? Run the local stdio payer on the right with a wallet key and
-            hard per-call / hourly USDC spend caps. 51 tools available — every endpoint has a matching MCP tool.
+            Building in TypeScript or Node? Install <a href="https://www.npmjs.com/package/solenrich" target="_blank" rel="noopener"><code>npm i solenrich</code></a>
+            for typed methods, default-on TTL dedup caching, Ed25519 receipt verification, and metered Position Guard SSE streams
+            (<code>POST /streams/position-watch</code>) &mdash; or run <code>npx -y solenrich check &lt;mint&gt;</code> in your terminal.
           </p>
           <div class="mcp-tools">
             <span class="mcp-tool-tag">due_diligence</span>
@@ -2589,14 +2592,13 @@ Well-distributed supply.</span></div>
 
         <div class="format-code-block">
           <div class="format-code-header">
-            <span class="format-code-label">Paid MCP — local stdio (with spend caps) or remote URL</span>
+            <span class="format-code-label">Zero-clone Paid MCP (npx) &mdash; or remote Streamable HTTP</span>
           </div>
           <div class="format-code-body"><span class="dim">{</span>
   <span class="key">"mcpServers"</span>: {
     <span class="key">"solenrich"</span>: {
-      <span class="key">"command"</span>: <span class="str">"bun"</span>,
-      <span class="key">"args"</span>: [<span class="str">"run"</span>, <span class="str">"mcp/server.ts"</span>],
-      <span class="key">"cwd"</span>: <span class="str">"/path/to/solenrich"</span>,
+      <span class="key">"command"</span>: <span class="str">"npx"</span>,
+      <span class="key">"args"</span>: [<span class="str">"-y"</span>, <span class="str">"solenrich"</span>, <span class="str">"mcp"</span>],
       <span class="key">"env"</span>: {
         <span class="key">"SOLANA_PRIVATE_KEY"</span>: <span class="str">"&lt;base58-or-json-key&gt;"</span>,
         <span class="key">"SOLENRICH_MAX_USD_PER_HOUR"</span>: <span class="str">"1.00"</span>
@@ -2604,8 +2606,9 @@ Well-distributed supply.</span></div>
     }
   }
 <span class="dim">}</span>
-<span class="dim">// Or x402-capable remote clients:</span>
-<span class="dim">// { "type": "streamable-http", "url": "https://api.solenrich.com/mcp" }</span></div>
+<span class="dim">// TypeScript SDK: npm i solenrich</span>
+<span class="dim">// Quick CLI check: npx -y solenrich check &lt;mint&gt;</span>
+<span class="dim">// Remote x402 MCP: https://api.solenrich.com/mcp</span></div>
         </div>
       </div>
     </div>
@@ -2637,6 +2640,8 @@ Well-distributed supply.</span></div>
         </div>
         <div class="footer-links">
           <a href="https://github.com/0xSardius/solenrich" target="_blank">GitHub</a>
+          <a href="https://www.npmjs.com/package/solenrich" target="_blank" rel="noopener">npm</a>
+          <a href="https://api.solenrich.com/.well-known/signing-key.json" target="_blank" rel="noopener">Signing Key</a>
           <a href="https://api.solenrich.com/health" target="_blank">Status</a>
           <a href="/agent-card">Agent Card</a>
           <a href="https://www.x402scan.com/server/d9814c54-6fa6-4fa7-8b01-43a0ffbc7641" target="_blank">x402scan</a>

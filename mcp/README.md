@@ -6,9 +6,9 @@ Every paid tool settles per call in USDC via **x402** (Solana or Base) or **MPP/
 
 ---
 
-## Option 1: Local Paid MCP (Recommended for Claude Desktop / Claude Code / Cursor)
+## Option 1: Zero-Clone Paid MCP via npm (Recommended for Claude Desktop / Claude Code / Cursor)
 
-Run the stdio server locally with a wallet key so your MCP client pays x402 micropayments automatically, protected by hard per-call and hourly USDC spend caps.
+No git clone and no Bun install needed — run the published [`solenrich`](https://www.npmjs.com/package/solenrich) npm CLI directly via `npx` so your MCP client pays x402 micropayments locally, protected by hard per-call and hourly USDC spend caps.
 
 ### Claude Code / Claude Desktop / Cursor
 
@@ -16,9 +16,8 @@ Run the stdio server locally with a wallet key so your MCP client pays x402 micr
 {
   "mcpServers": {
     "solenrich": {
-      "command": "bun",
-      "args": ["run", "mcp/server.ts"],
-      "cwd": "/path/to/solenrich",
+      "command": "npx",
+      "args": ["-y", "solenrich", "mcp"],
       "env": {
         "SOLANA_PRIVATE_KEY": "<base58-secret-or-64-byte-json-array>",
         "SOLANA_RPC_URL": "https://mainnet.helius-rpc.com/?api-key=<your-key>",
@@ -29,6 +28,8 @@ Run the stdio server locally with a wallet key so your MCP client pays x402 micr
   }
 }
 ```
+
+*(Prefer running from a local git clone with Bun? Use `"command": "bun", "args": ["run", "mcp/server.ts"], "cwd": "/path/to/solenrich"` with the same `env` block.)*
 
 - **Spend caps are enforced before signing:** If a tool costs more than `SOLENRICH_MAX_USD_PER_CALL` or would exceed `SOLENRICH_MAX_USD_PER_HOUR`, the server refuses to sign and returns a clear error.
 - **Dry-run mode:** Set `"SOLENRICH_DRY_RUN": "true"` to inspect exact USDC prices without signing any transaction.
