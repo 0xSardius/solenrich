@@ -3,7 +3,13 @@
 // the guard is installed before any addEntrypoint call.
 import { describe, test, expect } from 'bun:test';
 import { Hono } from 'hono';
-import { paymentsRequired, paywallClosedMiddleware, skipX402ForMpp } from '../src/lib/payment-guard';
+import {
+  decodePaymentFailureReason,
+  isRealPaymentAttempt,
+  paymentsRequired,
+  paywallClosedMiddleware,
+  skipX402ForMpp,
+} from '../src/lib/payment-guard';
 
 describe('paymentsRequired', () => {
   test('Railway is production', () => {
@@ -62,5 +68,32 @@ describe('paywallClosedMiddleware', () => {
   test('entrypoint list and other routes stay open', async () => {
     expect((await call('GET', '/entrypoints')).status).toBe(200);
     expect((await call('GET', '/health')).status).toBe(200);
+  });
+});
+
+describe('settle-fail diagnostics', () => {
+  const b64 = (obj: unknown) => Buffer.from(JSON.stringify(obj), 'utf8').toString('base64');
+
+  test('isRealPaymentAttempt separates parsed wallets and MPP credentials from malformed probes', () => {
+    expect(isRealPaymentAttempt('x402:H3UyiWm1YTzSKxXTpyssxxEreq6HzWTwNW5BVYewmmfC')).toBe(true);
+    expect(isRealPaymentAttempt('x402:0xabc123')).toBe(true);
+    expect(isRealPaymentAttempt('mpp:1a2b3c4d5e6f')).toBe(true);
+    expect(isRealPaymentAttempt('x402:unknown')).toBe(false);
+    expect(isRealPaymentAttempt('ip:1.2.3.4')).toBe(false);
+  });
+
+  test('decodePaymentFailureReason decodes payment-response, payment-required, and WWW-Authenticate', () => {
+    expect(
+      decodePaymentFailureReason(new Headers({ 'payment-response': b64({ errorReason: 'insufficient_funds' }) })),
+    ).toBe('insufficient_funds');
+    expect(
+      decodePaymentFailureReason(new Headers({ 'payment-required': b64({ error: 'invalid_exact_svm_payload_transaction' }) })),
+    ).toBe('invalid_exact_svm_payload_transaction');
+    expect(
+      decodePaymentFailureReason(
+        new Headers({ 'www-authenticate': 'Payment realm="api.solenrich.com", error="invalid_token", error_description="expired voucher"' }),
+      ),
+    ).toBe('expired voucher');
+    expect(decodePaymentFailureReason(new Headers())).toBe('unknown');
   });
 });

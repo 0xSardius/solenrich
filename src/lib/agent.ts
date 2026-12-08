@@ -1,6 +1,12 @@
 import { createAgentApp } from "@lucid-agents/hono";
 import { blockTaskRoutes } from "./tasks-guard";
-import { paymentsRequired, paywallClosedMiddleware, skipX402ForMpp } from "./payment-guard";
+import {
+  decodePaymentFailureReason,
+  isRealPaymentAttempt,
+  paymentsRequired,
+  paywallClosedMiddleware,
+  skipX402ForMpp,
+} from "./payment-guard";
 import { extractClientIp, sanitizeErrorMessage, timingSafeBearerMatch } from "./security";
 import { ProvenanceSigner, detectDegradedBody, extractSettlementMeta } from "./provenance";
 import {
@@ -196,7 +202,12 @@ setInterval(() => {
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
   if (day !== redisDay) { redisDay = day; redisDayStart = cache.commandCount; }
-  if (day !== settleFailures.day) { settleFailures.day = day; settleFailures.today = 0; }
+  if (day !== settleFailures.day) {
+    settleFailures.day = day;
+    settleFailures.today = 0;
+    settleFailures.malformedProbesToday = 0;
+    settleFailures.byReason = {};
+  }
   const today = cache.commandCount - redisDayStart;
   const hour = now.toISOString().slice(0, 13);
   if (today > REDIS_WARN_PER_DAY && hour !== redisLastWarnHour) {
@@ -227,8 +238,17 @@ const redisPerCall = new Map<string, { calls: number; commands: number }>();
 // Demand-driven cache warmer for the slow default-input endpoints. Entries are
 // registered once the enrichers exist (below); demand is noted per 200 here.
 const warmer = new CacheWarmer({ defaultDemandWindowSec: WARM_DEMAND_WINDOW_SEC });
-// Paid attempts that came back 402 (payment attached, settlement refused).
-const settleFailures = { today: 0, day: new Date().toISOString().slice(0, 10), lastReason: null as string | null, lastAt: null as number | null };
+// Paid attempts that came back 402 (payment attached, verification or settlement refused).
+const settleFailures = {
+  today: 0,
+  malformedProbesToday: 0,
+  day: new Date().toISOString().slice(0, 10),
+  lastReason: null as string | null,
+  lastPayer: null as string | null,
+  lastEndpoint: null as string | null,
+  lastAt: null as number | null,
+  byReason: {} as Record<string, number>,
+};
 
 // Dedicated zero-funds Ed25519 attestation signer (Milestone 3). Never uses the
 // treasury/payout private key. Active when PROVENANCE_SIGNING_KEY is set.
@@ -290,15 +310,21 @@ app.use('/entrypoints/*/invoke', async (c, next) => {
   // refused for five days with nothing in the logs but ordinary-looking 402s.
   // Decode the facilitator's reason so the line says why.
   if (c.res.status === 402 && (payer.startsWith('x402:') || payer.startsWith('mpp:'))) {
-    let reason = 'unknown';
-    try {
-      const pr = c.res.headers.get('payment-response');
-      if (pr) reason = String(JSON.parse(Buffer.from(pr, 'base64').toString('utf8')).errorReason ?? 'unknown').slice(0, 200);
-    } catch { /* keep unknown */ }
-    settleFailures.today++;
-    settleFailures.lastReason = reason;
-    settleFailures.lastAt = Date.now();
-    console.warn(`[settle-fail] key=${endpointKey} payer=${payer} reason="${reason}"`);
+    const reason = decodePaymentFailureReason(c.res.headers);
+    if (isRealPaymentAttempt(payer)) {
+      settleFailures.today++;
+      settleFailures.lastReason = reason;
+      settleFailures.lastPayer = payer;
+      settleFailures.lastEndpoint = endpointKey;
+      settleFailures.lastAt = Date.now();
+      if (Object.keys(settleFailures.byReason).length < 20 || reason in settleFailures.byReason) {
+        settleFailures.byReason[reason] = (settleFailures.byReason[reason] ?? 0) + 1;
+      }
+      console.warn(`[settle-fail] key=${endpointKey} payer=${payer} reason="${reason}"`);
+    } else {
+      settleFailures.malformedProbesToday++;
+      console.warn(`[settle-probe] key=${endpointKey} payer=${payer} reason="${reason}" ua="${ua}"`);
+    }
   }
   if (c.res.status === 200) {
     warmer.note(endpointKey);
@@ -1864,7 +1890,11 @@ app.get('/metrics', async (c) => {
       // Paid attempts refused by the facilitator today, with the last decoded
       // reason. Nonzero here means revenue is being turned away right now.
       settlement_failures_today: settleFailures.today,
+      settlement_malformed_probes_today: settleFailures.malformedProbesToday,
       settlement_last_failure_reason: settleFailures.lastReason,
+      settlement_last_failure_payer: settleFailures.lastPayer,
+      settlement_last_failure_endpoint: settleFailures.lastEndpoint,
+      settlement_failures_by_reason: settleFailures.byReason,
       // Settle-first endpoints (src/lib/settle-first.ts): settlements taken
       // before the handler, and the paid-then-failed count. A nonzero loss
       // number means a buyer paid for an error today — look for
