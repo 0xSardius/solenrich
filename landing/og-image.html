@@ -1,92 +1,132 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
+    html, body {
       width: 1200px;
       height: 630px;
       background: #06060A;
       font-family: 'Space Grotesk', sans-serif;
-      color: #E8E8F0;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding: 60px 80px;
+      color: #F0F0F8;
       position: relative;
       overflow: hidden;
     }
 
-    /* Gradient orbs */
+    /* Ambient glow orbs */
     body::before {
       content: '';
       position: absolute;
-      top: -100px; right: -100px;
-      width: 500px; height: 500px;
-      background: radial-gradient(circle, rgba(0,255,163,0.12) 0%, transparent 70%);
+      top: -140px; right: -80px;
+      width: 560px; height: 560px;
+      background: radial-gradient(circle, rgba(0, 255, 163, 0.14) 0%, transparent 68%);
       border-radius: 50%;
     }
     body::after {
       content: '';
       position: absolute;
-      bottom: -150px; left: -50px;
-      width: 400px; height: 400px;
-      background: radial-gradient(circle, rgba(153,69,255,0.1) 0%, transparent 70%);
+      bottom: -180px; left: -80px;
+      width: 520px; height: 520px;
+      background: radial-gradient(circle, rgba(153, 69, 255, 0.14) 0%, transparent 68%);
       border-radius: 50%;
     }
 
-    /* Grid lines */
+    /* Subtle grid */
     .grid {
       position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
+      inset: 0;
       background-image:
-        linear-gradient(rgba(26,26,46,0.4) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(26,26,46,0.4) 1px, transparent 1px);
-      background-size: 60px 60px;
+        linear-gradient(rgba(30, 32, 54, 0.42) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30, 32, 54, 0.42) 1px, transparent 1px);
+      background-size: 56px 56px;
     }
 
-    .content { position: relative; z-index: 1; }
+    .frame {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      padding: 54px 64px 58px;
+      display: grid;
+      grid-template-columns: 1.18fr 0.88fr;
+      gap: 44px;
+      align-items: center;
+    }
 
-    .status {
+    /* Left column */
+    .left {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .status-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 2px;
+      letter-spacing: 1.8px;
       color: #00FFA3;
-      margin-bottom: 24px;
+      background: rgba(0, 255, 163, 0.08);
+      border: 1px solid rgba(0, 255, 163, 0.25);
+      padding: 6px 14px;
+      border-radius: 999px;
     }
     .dot {
       width: 8px; height: 8px;
       background: #00FFA3;
       border-radius: 50%;
-      box-shadow: 0 0 12px rgba(0,255,163,0.6);
+      box-shadow: 0 0 12px rgba(0, 255, 163, 0.8);
+    }
+    .version-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: #B4B4D0;
+      background: rgba(153, 69, 255, 0.12);
+      border: 1px solid rgba(153, 69, 255, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
     }
 
     .logo {
-      font-size: 52px;
+      font-size: 62px;
       font-weight: 700;
-      margin-bottom: 4px;
+      letter-spacing: -0.03em;
+      line-height: 1.04;
+      margin-bottom: 14px;
     }
     .logo span { color: #00FFA3; }
 
     .tagline {
-      font-size: 26px;
+      font-size: 25px;
+      font-weight: 500;
+      line-height: 1.32;
+      color: #A8A8C4;
+      margin-bottom: 30px;
+      max-width: 580px;
+    }
+    .tagline strong {
+      color: #F0F0F8;
       font-weight: 600;
-      color: #8888A8;
-      margin-bottom: 40px;
     }
 
     .stats {
       display: flex;
-      gap: 48px;
+      gap: 38px;
+      margin-bottom: 28px;
     }
-
     .stat {
       display: flex;
       flex-direction: column;
@@ -97,72 +137,233 @@
       font-size: 36px;
       font-weight: 700;
       color: #00FFA3;
+      line-height: 1;
     }
     .stat-label {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 13px;
-      color: #555570;
+      font-size: 12px;
+      font-weight: 500;
+      color: #7A7A9A;
       text-transform: uppercase;
-      letter-spacing: 1px;
-    }
-
-    .bottom-bar {
-      position: absolute;
-      bottom: 0; left: 0; right: 0;
-      height: 4px;
-      background: linear-gradient(90deg, #00FFA3, #9945FF, #14F195);
+      letter-spacing: 1.2px;
     }
 
     .features {
       display: flex;
-      gap: 16px;
-      margin-top: 32px;
+      gap: 10px;
       flex-wrap: wrap;
     }
     .feature {
       font-family: 'JetBrains Mono', monospace;
       font-size: 12px;
-      color: #8888A8;
-      background: #111119;
-      border: 1px solid #1A1A2E;
-      padding: 8px 16px;
-      border-radius: 6px;
+      font-weight: 500;
+      color: #C8C8E0;
+      background: rgba(18, 18, 28, 0.9);
+      border: 1px solid #24243A;
+      padding: 7px 13px;
+      border-radius: 7px;
+    }
+    .feature.highlight {
+      color: #00FFA3;
+      border-color: rgba(0, 255, 163, 0.28);
+      background: rgba(0, 255, 163, 0.06);
+    }
+
+    /* Right column — terminal card */
+    .terminal {
+      background: linear-gradient(160deg, rgba(16, 17, 27, 0.96), rgba(10, 10, 17, 0.98));
+      border: 1px solid rgba(0, 255, 163, 0.24);
+      border-radius: 16px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.65),
+        0 0 40px rgba(0, 255, 163, 0.07);
+      overflow: hidden;
+    }
+    .term-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 18px;
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .term-dots {
+      display: flex;
+      gap: 7px;
+    }
+    .term-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .d1 { background: #FF5F56; }
+    .d2 { background: #FFBD2E; }
+    .d3 { background: #27C93F; }
+    .term-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #8E8EB0;
+    }
+
+    .term-body {
+      padding: 20px 22px 22px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .cmd-block {
+      margin-bottom: 16px;
+    }
+    .cmd-comment {
+      font-size: 11px;
+      color: #6B6B8C;
+      margin-bottom: 3px;
+    }
+    .cmd-line {
+      color: #F0F0F8;
+      font-weight: 600;
+    }
+    .cmd-line .prompt { color: #00FFA3; margin-right: 8px; }
+    .cmd-line .pkg { color: #14F195; }
+    .cmd-line .arg { color: #C792EA; }
+
+    .divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.07);
+      margin: 16px 0;
+    }
+
+    .resp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .http-ok {
+      color: #00FFA3;
+      font-weight: 700;
+    }
+    .rail-tag {
+      color: #9A9AB8;
+      font-size: 11px;
+    }
+    .json-lines {
+      display: grid;
+      grid-template-columns: 126px 1fr;
+      row-gap: 4px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: #D4D4E8;
+    }
+    .k { color: #8A8AB2; }
+    .v-safe { color: #00FFA3; font-weight: 700; }
+    .v-num { color: #FFB86C; font-weight: 600; }
+    .v-str { color: #C792EA; }
+
+    .verified-bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 255, 163, 0.08);
+      border: 1px solid rgba(0, 255, 163, 0.26);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #00FFA3;
+      font-weight: 600;
+    }
+    .verified-bar .domain {
+      color: #9A9AB8;
+      font-weight: 400;
+      font-size: 11px;
+    }
+
+    .bottom-bar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 5px;
+      background: linear-gradient(90deg, #00FFA3, #9945FF, #14F195);
     }
   </style>
 </head>
 <body>
   <div class="grid"></div>
-  <div class="content">
-    <div class="status"><div class="dot"></div> Live on Mainnet</div>
-    <div class="logo">SolEnrich<span>.agent</span></div>
-    <div class="tagline">Onchain intelligence for agents & LLMs</div>
+  <div class="frame">
+    <div class="left">
+      <div class="status-row">
+        <div class="status-pill"><div class="dot"></div>Live on Mainnet</div>
+        <div class="version-tag">v1.0 &middot; npm</div>
+      </div>
+      <div class="logo">SolEnrich<span>.agent</span></div>
+      <div class="tagline">
+        <strong>Deterministic Solana intelligence</strong> for AI agents &mdash; paid in USDC via x402 &amp; Solana MPP.
+      </div>
 
-    <div class="stats">
-      <div class="stat">
-        <div class="stat-value">29</div>
-        <div class="stat-label">Endpoints</div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-value">53</div>
+          <div class="stat-label">Endpoints</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value">51</div>
+          <div class="stat-label">Paid MCP Tools</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value">13</div>
+          <div class="stat-label">Data Sources</div>
+        </div>
       </div>
-      <div class="stat">
-        <div class="stat-value">x402</div>
-        <div class="stat-label">USDC Payments</div>
-      </div>
-      <div class="stat">
-        <div class="stat-value">10+</div>
-        <div class="stat-label">Data Sources</div>
-      </div>
-      <div class="stat">
-        <div class="stat-value">MCP</div>
-        <div class="stat-label">Claude / Cursor</div>
+
+      <div class="features">
+        <div class="feature highlight">Pre-Trade Safety</div>
+        <div class="feature">Trenches Exit</div>
+        <div class="feature">Cross-Venue Perps</div>
+        <div class="feature">Position Guard SSE</div>
+        <div class="feature">Ed25519 Receipts</div>
+        <div class="feature">x402 + Solana MPP</div>
       </div>
     </div>
 
-    <div class="features">
-      <div class="feature">Wallet Profiling</div>
-      <div class="feature">Token Due Diligence</div>
-      <div class="feature">Perps Intelligence</div>
-      <div class="feature">Smart-Money Flow</div>
-      <div class="feature">Event Alerts</div>
-      <div class="feature">Consensus Signal</div>
+    <div class="terminal">
+      <div class="term-header">
+        <div class="term-dots">
+          <span class="d1"></span>
+          <span class="d2"></span>
+          <span class="d3"></span>
+        </div>
+        <div class="term-title">solenrich@1.0.0</div>
+      </div>
+      <div class="term-body">
+        <div class="cmd-block">
+          <div class="cmd-comment"># Zero-clone Paid MCP (Claude / Cursor)</div>
+          <div class="cmd-line"><span class="prompt">$</span>npx -y <span class="pkg">solenrich</span> <span class="arg">mcp</span></div>
+        </div>
+        <div class="cmd-block" style="margin-bottom: 0;">
+          <div class="cmd-comment"># Typed SDK + SpendGuard + Dedup Cache</div>
+          <div class="cmd-line"><span class="prompt">$</span>npm install <span class="pkg">solenrich</span></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="resp-head">
+          <span class="http-ok">200 OK &middot; due-diligence</span>
+          <span class="rail-tag">$0.02 USDC &middot; x402 / MPP</span>
+        </div>
+        <div class="json-lines">
+          <span class="k">verdict:</span><span class="v-safe">"SAFE"</span>
+          <span class="k">risk_score:</span><span class="v-num">0.14</span>
+          <span class="k">authorities:</span><span class="v-str">"revoked"</span>
+          <span class="k">slippage_1k:</span><span class="v-num">0.18%</span>
+        </div>
+
+        <div class="verified-bar">
+          <span>&#10003; Ed25519 Signed Receipt</span>
+          <span class="domain">solenrich.com/verify</span>
+        </div>
+      </div>
     </div>
   </div>
   <div class="bottom-bar"></div>
