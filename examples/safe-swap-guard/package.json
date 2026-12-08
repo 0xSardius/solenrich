@@ -1,0 +1,16 @@
+{
+  "name": "solenrich-safe-swap-guard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "guard": "tsx index.ts"
+  },
+  "dependencies": {
+    "solenrich": "^1.0.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.0"
+  }
+}

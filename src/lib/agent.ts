@@ -1110,6 +1110,13 @@ app.use('/.well-known/*', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'], 
 app.use('/entrypoints', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'], allowHeaders: ['Accept', 'Content-Type'] }));
 app.use('/agent-card-extended', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'], allowHeaders: ['Accept', 'Content-Type'] }));
 app.use('/health', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'], allowHeaders: ['Accept', 'Content-Type'] }));
+// Allow www.solenrich.com/verify to fetch a live free receipt from stonk-pairs in 1 click.
+app.use('/entrypoints/stonk-pairs/invoke', cors({
+  origin: '*',
+  allowMethods: ['POST', 'OPTIONS'],
+  allowHeaders: ['Accept', 'Content-Type'],
+  exposeHeaders: ['X-SolEnrich-Receipt', 'X-SolEnrich-Signature'],
+}));
 
 app.post('/demo/enrich', async (c) => {
   const ip = clientIp(c);

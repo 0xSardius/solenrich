@@ -1,5 +1,6 @@
 {
   "name": "solenrich",
+  "mcpName": "io.github.0xSardius/solenrich",
   "version": "1.0.0",
   "description": "Typed x402 buyer SDK and zero-clone Paid MCP CLI for SolEnrich Solana onchain intelligence.",
   "license": "MIT",

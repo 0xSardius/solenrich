@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#06060A">
+  <title>Verify Receipt — SolEnrich</title>
+  <meta name="description" content="Cryptographically verify SolEnrich Ed25519 signed provenance receipts in your browser against /.well-known/signing-key.json.">
+
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="https://www.solenrich.com/verify">
+  <meta property="og:url" content="https://www.solenrich.com/verify">
+  <meta property="og:title" content="Verify Ed25519 Receipt — SolEnrich">
+  <meta property="og:description" content="Client-side WebCrypto Ed25519 verifier for SolEnrich provenance receipts and x402/MPP settlement proofs.">
+  <meta property="og:image" content="https://www.solenrich.com/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Verify Ed25519 Receipt — SolEnrich">
+  <meta name="twitter:description" content="Client-side WebCrypto Ed25519 verifier for SolEnrich provenance receipts.">
+  <meta name="twitter:image" content="https://www.solenrich.com/og-image.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+
+  <script>document.documentElement.className = 'js';</script>
+  <link rel="stylesheet" href="/site.css">
+  <script src="/site.js" defer></script>
+  <style>
+    /* Tokens, reset, nav, scroll reveal and focus styles live in /site.css. */
+
+    .container-main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 48px 32px;
+      min-width: 0;
+    }
+    @media (max-width: 768px) {
+      .container-main { padding: 32px 20px; }
+    }
+
+    .page-header { margin-bottom: 32px; min-width: 0; }
+    .page-header h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 40px;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 768px) {
+      .page-header h1 { font-size: 30px; }
+    }
+    .page-header .lede {
+      color: var(--text-secondary);
+      font-size: 16px;
+      max-width: 720px;
+      line-height: 1.6;
+    }
+
+    .key-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 18px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text-secondary);
+      overflow-wrap: anywhere;
+    }
+    .key-strip strong { color: var(--sol-green); font-weight: 600; }
+    .key-strip a { color: var(--sol-green); text-decoration: none; }
+    @media (hover: hover) { .key-strip a:hover { text-decoration: underline; } }
+
+    .verify-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 768px) {
+      .verify-card { padding: 20px; }
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .toolbar h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-block-end: 20px;
+    }
+    .field label {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .field .req { color: var(--sol-green); }
+    .field .hint {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .field textarea {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      line-height: 1.5;
+      color: var(--text-primary);
+      background: #0A0A10;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px 14px;
+      min-height: 76px;
+      resize: vertical;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .field textarea:user-invalid,
+    .field textarea[aria-invalid="true"] {
+      border-color: var(--accent-warm);
+    }
+    .field textarea:focus-visible {
+      outline: 2px solid var(--sol-green);
+      outline-offset: 2px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-block-size: 48px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-verify {
+      background: var(--sol-green);
+      color: #06060A;
+    }
+    @media (hover: hover) {
+      .btn-verify:hover { opacity: 0.92; }
+    }
+    .btn-ghost {
+      background: rgba(255,255,255,0.03);
+      color: var(--text-primary);
+      border-color: var(--border-subtle);
+    }
+    @media (hover: hover) {
+      .btn-ghost:hover { border-color: rgba(0,255,163,0.4); }
+    }
+    .btn:focus-visible {
+      outline: 2px solid var(--sol-green);
+      outline-offset: 2px;
+    }
+    .btn[disabled] {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .result-box {
+      border-radius: 12px;
+      padding: 22px 24px;
+      margin-bottom: 28px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+    }
+    .result-box[hidden] { display: none; }
+    .result-box.valid {
+      border-color: rgba(0,255,163,0.45);
+      background: rgba(0,255,163,0.05);
+    }
+    .result-box.invalid {
+      border-color: rgba(255,107,53,0.45);
+      background: rgba(255,107,53,0.06);
+    }
+
+    .verdict-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .verdict-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .verdict-pill.valid {
+      background: rgba(0,255,163,0.14);
+      color: var(--sol-green);
+      border: 1px solid rgba(0,255,163,0.35);
+    }
+    .verdict-pill.invalid {
+      background: rgba(255,107,53,0.14);
+      color: var(--accent-warm);
+      border: 1px solid rgba(255,107,53,0.35);
+    }
+    .verdict-msg {
+      color: var(--text-secondary);
+      font-size: 14px;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .claims-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: 12px;
+    }
+    .claim {
+      background: #0A0A10;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px 14px;
+      min-width: 0;
+    }
+    .claim-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .claim-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: var(--text-primary);
+      overflow-wrap: anywhere;
+    }
+    .claim-value a { color: var(--sol-green); text-decoration: none; }
+    @media (hover: hover) { .claim-value a:hover { text-decoration: underline; } }
+
+    .sdk-note {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 22px 24px;
+    }
+    .sdk-note h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+    .sdk-note p {
+      color: var(--text-secondary);
+      font-size: 14px;
+      margin-bottom: 14px;
+      line-height: 1.55;
+    }
+    .code-snippet {
+      background: #0A0A10;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: var(--text-secondary);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    footer {
+      border-top: 1px solid var(--border-subtle);
+      padding: 32px 24px;
+      margin-top: 64px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    footer a { color: var(--sol-green); text-decoration: none; }
+    @media (hover: hover) { footer a:hover { text-decoration: underline; } }
+  </style>
+</head>
+<body>
+
+  <!-- Shared nav: the same markup on every page; only aria-current differs. test/mobile-layout.test.ts checks it. -->
+  <nav class="site-nav" aria-label="Main">
+    <div class="container">
+      <a href="/" class="nav-logo">SolEnrich<span>.agent</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><span></span><span></span><span></span></button>
+      <div class="nav-links" id="nav-links">
+        <a href="/#demo">Try It</a>
+        <a href="/#endpoints">Endpoints</a>
+        <a href="/#how-it-works">How it works</a>
+        <a href="/stonkfun">StonkFun</a>
+        <a href="/docs">Docs</a>
+        <a href="/verify" aria-current="page">Verify</a>
+        <a href="/agent-card">Agent Card</a>
+      </div>
+      <div class="nav-status"><div class="dot"></div>LIVE ON MAINNET</div>
+    </div>
+  </nav>
+
+  <main class="container-main">
+    <header class="page-header">
+      <h1>Verify Provenance Receipt</h1>
+      <p class="lede">
+        Every HTTP 200 response from SolEnrich includes <code>X-SolEnrich-Receipt</code> and <code>X-SolEnrich-Signature</code> headers signed with a dedicated zero-funds Ed25519 attestation key. Paste any receipt below to verify it locally in your browser using WebCrypto.
+      </p>
+      <div class="key-strip" id="key-strip">
+        <span>Active signing key:</span>
+        <strong id="active-kid">Loading&hellip;</strong>
+        <span>&middot;</span>
+        <a href="https://api.solenrich.com/.well-known/signing-key.json" target="_blank" rel="noopener">/.well-known/signing-key.json</a>
+      </div>
+    </header>
+
+    <section class="verify-card">
+      <div class="toolbar">
+        <h2 id="form-heading">Browser Ed25519 Verifier</h2>
+        <button type="button" class="btn btn-ghost" id="btn-live-sample">Verify a live receipt right now</button>
+      </div>
+
+      <form id="verify-form" aria-labelledby="form-heading" novalidate>
+        <div class="field">
+          <label for="receipt-input">X-SolEnrich-Receipt <span class="req" aria-hidden="true">*</span></label>
+          <span id="receipt-hint" class="hint">Base64url-encoded canonical JSON receipt from the HTTP response header.</span>
+          <textarea
+            id="receipt-input"
+            name="receipt"
+            required
+            rows="3"
+            aria-describedby="receipt-hint"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="eyJ2IjoxLCJpc3N1ZXIiOiJodHRwczovL2FwaS5zb2xlbnJpY2guY29tIi..."
+          ></textarea>
+        </div>
+
+        <div class="field">
+          <label for="sig-input">X-SolEnrich-Signature <span class="req" aria-hidden="true">*</span></label>
+          <span id="sig-hint" class="hint">Base64url-encoded 64-byte Ed25519 signature over the receipt bytes.</span>
+          <textarea
+            id="sig-input"
+            name="signature"
+            required
+            rows="2"
+            aria-describedby="sig-hint"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="Base64url Ed25519 signature"
+          ></textarea>
+        </div>
+
+        <div class="field">
+          <label for="body-input">Raw Response Body (optional)</label>
+          <span id="body-hint" class="hint">Paste the exact response JSON text to also verify its SHA-256 hash matches <code>payload_sha256</code>.</span>
+          <textarea
+            id="body-input"
+            name="body"
+            rows="3"
+            aria-describedby="body-hint"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="Optional: exact HTTP 200 JSON body"
+          ></textarea>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-verify" id="btn-submit">Verify signature</button>
+          <button type="button" class="btn btn-ghost" id="btn-share" hidden>Copy shareable proof link</button>
+          <button type="button" class="btn btn-ghost" id="btn-clear">Clear</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="result-box" id="result-box" aria-live="polite" hidden>
+      <div class="verdict-row">
+        <span class="verdict-pill" id="verdict-pill"></span>
+        <span id="body-match-badge" class="verdict-pill" hidden></span>
+      </div>
+      <p class="verdict-msg" id="verdict-msg"></p>
+      <div class="claims-grid" id="claims-grid"></div>
+    </section>
+
+    <section class="sdk-note">
+      <h2>Verify programmatically in TypeScript / Node</h2>
+      <p>The published <code>solenrich</code> npm SDK verifies Ed25519 provenance receipts automatically against <code>/.well-known/signing-key.json</code>:</p>
+      <div class="code-snippet">import { createSolEnrichClient } from 'solenrich';
+
+const sol = await createSolEnrichClient({
+  solanaPrivateKey: process.env.SOLANA_PRIVATE_KEY,
+  verifyProvenance: true,
+});
+
+const dd = await sol.dueDiligence({ mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' });
+if (!dd.provenance?.valid) throw new Error('Invalid SolEnrich receipt');</div>
+    </section>
+  </main>
+
+  <footer>
+    Built by <a href="https://twitter.com/0xSardius" target="_blank" rel="noopener">@0xSardius</a> ·
+    <a href="https://www.npmjs.com/package/solenrich" target="_blank" rel="noopener">npm: solenrich</a> ·
+    API at <a href="https://api.solenrich.com">api.solenrich.com</a>
+  </footer>
+
+  <script>
+    const SIGNING_KEY_URL = 'https://api.solenrich.com/.well-known/signing-key.json';
+    const LIVE_SAMPLE_URL = 'https://api.solenrich.com/entrypoints/stonk-pairs/invoke';
+
+    const form = document.getElementById('verify-form');
+    const receiptEl = document.getElementById('receipt-input');
+    const sigEl = document.getElementById('sig-input');
+    const bodyEl = document.getElementById('body-input');
+    const submitBtn = document.getElementById('btn-submit');
+    const liveBtn = document.getElementById('btn-live-sample');
+    const shareBtn = document.getElementById('btn-share');
+    const clearBtn = document.getElementById('btn-clear');
+    const activeKidEl = document.getElementById('active-kid');
+    const resultBox = document.getElementById('result-box');
+    const verdictPill = document.getElementById('verdict-pill');
+    const bodyBadge = document.getElementById('body-match-badge');
+    const verdictMsg = document.getElementById('verdict-msg');
+    const claimsGrid = document.getElementById('claims-grid');
+
+    let cachedKeys = null;
+
+    function base64UrlToBytes(b64u) {
+      const normalized = b64u.trim().replace(/-/g, '+').replace(/_/g, '/');
+      const pad = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+      const bin = atob(normalized + pad);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function canonicalReceiptString(r) {
+      return JSON.stringify({
+        v: r.v,
+        issuer: r.issuer,
+        kid: r.kid,
+        endpoint: r.endpoint,
+        captured_at: r.captured_at,
+        degraded: r.degraded,
+        payload_sha256: r.payload_sha256,
+        settlement_tx: r.settlement_tx,
+        payment_rail: r.payment_rail,
+      });
+    }
+
+    async function sha256Hex(str) {
+      const bytes = new TextEncoder().encode(str);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function loadSigningKeys() {
+      if (cachedKeys) return cachedKeys;
+      const res = await fetch(SIGNING_KEY_URL);
+      if (!res.ok) throw new Error('Could not fetch /.well-known/signing-key.json (HTTP ' + res.status + ')');
+      const doc = await res.json();
+      cachedKeys = Array.isArray(doc.keys) ? doc.keys : [];
+      if (cachedKeys.length > 0) {
+        activeKidEl.textContent = cachedKeys[0].kid + ' (' + cachedKeys[0].public_key_base58.slice(0, 8) + '…' + cachedKeys[0].public_key_base58.slice(-6) + ')';
+      } else {
+        activeKidEl.textContent = 'No active key published';
+      }
+      return cachedKeys;
+    }
+
+    function txExplorerUrl(tx, rail) {
+      if (!tx) return null;
+      if (rail === 'x402-base' || tx.startsWith('0x')) {
+        return 'https://basescan.org/tx/' + encodeURIComponent(tx);
+      }
+      return 'https://solscan.io/tx/' + encodeURIComponent(tx);
+    }
+
+    function addClaim(label, value, href) {
+      const div = document.createElement('div');
+      div.className = 'claim';
+      const l = document.createElement('div');
+      l.className = 'claim-label';
+      l.textContent = label;
+      const v = document.createElement('div');
+      v.className = 'claim-value';
+      if (href) {
+        const a = document.createElement('a');
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = value;
+        v.appendChild(a);
+      } else {
+        v.textContent = value;
+      }
+      div.append(l, v);
+      claimsGrid.appendChild(div);
+    }
+
+    function renderResult({ valid, message, receipt, bodyCheck }) {
+      resultBox.hidden = false;
+      resultBox.className = 'result-box ' + (valid ? 'valid' : 'invalid');
+      verdictPill.className = 'verdict-pill ' + (valid ? 'valid' : 'invalid');
+      verdictPill.textContent = valid ? '✓ VERIFIED ED25519 SIGNATURE' : '✗ INVALID RECEIPT';
+      verdictMsg.textContent = message;
+
+      if (bodyCheck) {
+        bodyBadge.hidden = false;
+        bodyBadge.className = 'verdict-pill ' + (bodyCheck.ok ? 'valid' : 'invalid');
+        bodyBadge.textContent = bodyCheck.ok ? '✓ PAYLOAD SHA-256 MATCH' : '✗ PAYLOAD HASH MISMATCH';
+      } else {
+        bodyBadge.hidden = true;
+      }
+
+      claimsGrid.replaceChildren();
+      if (receipt) {
+        addClaim('Endpoint', String(receipt.endpoint));
+        addClaim('Captured At', String(receipt.captured_at));
+        addClaim('Payment Rail', String(receipt.payment_rail));
+        addClaim('Degraded', receipt.degraded ? 'true (partial upstream read)' : 'false (complete)');
+        addClaim('Key ID (kid)', String(receipt.kid));
+        addClaim('Issuer', String(receipt.issuer));
+        addClaim('Payload SHA-256', String(receipt.payload_sha256));
+        if (receipt.settlement_tx) {
+          addClaim('Settlement TX', String(receipt.settlement_tx), txExplorerUrl(receipt.settlement_tx, receipt.payment_rail));
+        } else {
+          addClaim('Settlement TX', 'none (free or off-chain session)');
+        }
+      }
+
+      shareBtn.hidden = !valid;
+    }
+
+    async function verifyCurrentInputs() {
+      const receiptRaw = receiptEl.value.trim();
+      const sigRaw = sigEl.value.trim();
+      const bodyRaw = bodyEl.value;
+
+      let firstInvalid = null;
+      if (!receiptRaw) {
+        receiptEl.setAttribute('aria-invalid', 'true');
+        firstInvalid = receiptEl;
+      } else {
+        receiptEl.removeAttribute('aria-invalid');
+      }
+      if (!sigRaw) {
+        sigEl.setAttribute('aria-invalid', 'true');
+        if (!firstInvalid) firstInvalid = sigEl;
+      } else {
+        sigEl.removeAttribute('aria-invalid');
+      }
+      if (firstInvalid) {
+        renderResult({ valid: false, message: 'Paste both X-SolEnrich-Receipt and X-SolEnrich-Signature headers to verify.' });
+        firstInvalid.focus();
+        return;
+      }
+
+      if (!globalThis.crypto?.subtle) {
+        renderResult({ valid: false, message: 'WebCrypto is unavailable in this context (HTTPS required).' });
+        return;
+      }
+
+      let receipt;
+      let canonicalBytes;
+      try {
+        const decodedText = new TextDecoder().decode(base64UrlToBytes(receiptRaw));
+        receipt = JSON.parse(decodedText);
+        if (receipt.v !== 1 || typeof receipt.endpoint !== 'string' || typeof receipt.payload_sha256 !== 'string') {
+          renderResult({ valid: false, message: 'Receipt JSON is missing required v1 fields.' });
+          return;
+        }
+        canonicalBytes = new TextEncoder().encode(canonicalReceiptString(receipt));
+      } catch {
+        receiptEl.setAttribute('aria-invalid', 'true');
+        renderResult({ valid: false, message: 'Could not decode X-SolEnrich-Receipt as base64url JSON.' });
+        return;
+      }
+
+      let sigBytes;
+      try {
+        sigBytes = base64UrlToBytes(sigRaw);
+        if (sigBytes.length !== 64) {
+          sigEl.setAttribute('aria-invalid', 'true');
+          renderResult({ valid: false, message: 'Expected a 64-byte Ed25519 signature (got ' + sigBytes.length + ' bytes).', receipt });
+          return;
+        }
+      } catch {
+        sigEl.setAttribute('aria-invalid', 'true');
+        renderResult({ valid: false, message: 'Could not decode X-SolEnrich-Signature as base64url.', receipt });
+        return;
+      }
+
+      let keys;
+      try {
+        keys = await loadSigningKeys();
+      } catch (err) {
+        renderResult({ valid: false, message: String(err), receipt });
+        return;
+      }
+
+      const keyEntry = keys.find((k) => k.kid === receipt.kid) || keys[0];
+      if (!keyEntry?.public_key_jwk) {
+        renderResult({ valid: false, message: 'No matching public signing key found for kid "' + receipt.kid + '".', receipt });
+        return;
+      }
+
+      let sigOk = false;
+      try {
+        const pubKey = await crypto.subtle.importKey(
+          'jwk',
+          keyEntry.public_key_jwk,
+          { name: 'Ed25519' },
+          false,
+          ['verify'],
+        );
+        sigOk = await crypto.subtle.verify('Ed25519', pubKey, sigBytes, canonicalBytes);
+      } catch (err) {
+        renderResult({
+          valid: false,
+          message: 'Your browser does not support WebCrypto Ed25519 yet. Use Chrome 113+, Safari 17+, Firefox 129+, or `sol.verifyResponse()` in Node 20+. (' + (err.message || err) + ')',
+          receipt,
+        });
+        return;
+      }
+
+      let bodyCheck = null;
+      if (bodyRaw.length > 0) {
+        const computed = await sha256Hex(bodyRaw);
+        bodyCheck = { ok: computed === receipt.payload_sha256, computed };
+      }
+
+      const overallValid = sigOk && (!bodyCheck || bodyCheck.ok);
+      const msg = !sigOk
+        ? 'Ed25519 signature did NOT match SolEnrich key ' + keyEntry.kid + '. Receipt or signature was altered.'
+        : bodyCheck && !bodyCheck.ok
+          ? 'Signature is valid for SolEnrich key ' + keyEntry.kid + ', but the pasted response body does NOT match payload_sha256.'
+          : bodyCheck
+            ? 'Signature verified against SolEnrich key ' + keyEntry.kid + ' and response body SHA-256 matches exactly.'
+            : 'Signature verified against SolEnrich key ' + keyEntry.kid + '. Paste the raw response body above to also confirm payload SHA-256.';
+
+      renderResult({ valid: overallValid, message: msg, receipt, bodyCheck });
+    }
+
+    receiptEl.addEventListener('input', () => receiptEl.removeAttribute('aria-invalid'));
+    sigEl.addEventListener('input', () => sigEl.removeAttribute('aria-invalid'));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      try {
+        await verifyCurrentInputs();
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    liveBtn.addEventListener('click', async () => {
+      liveBtn.disabled = true;
+      const orig = liveBtn.textContent;
+      liveBtn.textContent = 'Fetching live receipt…';
+      try {
+        const res = await fetch(LIVE_SAMPLE_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ input: {} }),
+        });
+        const receiptHeader = res.headers.get('x-solenrich-receipt');
+        const sigHeader = res.headers.get('x-solenrich-signature');
+        const bodyText = await res.text();
+        if (!receiptHeader || !sigHeader) {
+          throw new Error('Live response did not expose X-SolEnrich-Receipt headers (HTTP ' + res.status + ').');
+        }
+        receiptEl.value = receiptHeader;
+        sigEl.value = sigHeader;
+        bodyEl.value = bodyText;
+        await verifyCurrentInputs();
+      } catch (err) {
+        renderResult({ valid: false, message: 'Live receipt fetch failed: ' + (err.message || err) });
+      } finally {
+        liveBtn.textContent = orig;
+        liveBtn.disabled = false;
+      }
+    });
+
+    shareBtn.addEventListener('click', async () => {
+      const hash = '#receipt=' + encodeURIComponent(receiptEl.value.trim()) + '&sig=' + encodeURIComponent(sigEl.value.trim());
+      const url = location.origin + '/verify' + hash;
+      try {
+        await navigator.clipboard.writeText(url);
+        const orig = shareBtn.textContent;
+        shareBtn.textContent = 'Copied proof link!';
+        setTimeout(() => { shareBtn.textContent = orig; }, 2000);
+      } catch {
+        location.hash = hash;
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      receiptEl.value = '';
+      sigEl.value = '';
+      bodyEl.value = '';
+      receiptEl.removeAttribute('aria-invalid');
+      sigEl.removeAttribute('aria-invalid');
+      resultBox.hidden = true;
+      shareBtn.hidden = true;
+      if (location.hash) history.replaceState(null, '', '/verify');
+    });
+
+    // Boot: load live signing key and auto-verify if URL hash contains #receipt=...&sig=...
+    loadSigningKeys().then(() => {
+      if (location.hash.length > 1) {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const r = params.get('receipt');
+        const s = params.get('sig');
+        if (r && s) {
+          receiptEl.value = r;
+          sigEl.value = s;
+          void verifyCurrentInputs();
+        }
+      }
+    }).catch((err) => {
+      activeKidEl.textContent = 'Unavailable (' + (err.message || err) + ')';
+    });
+  </script>
+</body>
+</html>
