@@ -62,9 +62,11 @@ Connect directly with zero install — works with standard x402 HTTP clients and
 2. **MCP-native x402 clients (`params._meta`):**
    - Pass `X-MCP-Payment-Mode: jsonrpc` to receive HTTP `200` with `isError: true` and `structuredContent` instead of HTTP `402`.
    - Pass the signed payment payload in `params._meta["x402/payment"]` (JSON object or base64 string).
-3. **MPP/Stripe (fiat cards):**
-   - Send `Authorization: Payment <credential>` on `POST /mcp`.
-4. **Structured JSON output:**
+3. **MPP (Solana sessions & Stripe fiat):**
+   - Send `X-Payment-Protocol: mpp-session` + `Authorization: Payment <credential>` on `POST /mcp`; the `Payment-Receipt` header and `result._meta["mpp/payment-receipt"]` are forwarded on HTTP `200`.
+4. **Ed25519 Provenance Receipts:**
+   - Every HTTP `200` tool response forwards `X-SolEnrich-Receipt` and `X-SolEnrich-Signature` headers and includes `result._meta["solenrich/provenance"]` with the decoded receipt and a 1-click `verify_url` (`https://www.solenrich.com/verify#receipt=...&sig=...`).
+5. **Structured JSON output:**
    - Pass `params._meta["solenrich/format"]: "json"` (or set `SOLENRICH_MCP_FORMAT=json` in stdio mode) to receive raw JSON instead of the default LLM markdown briefing.
 
 ---

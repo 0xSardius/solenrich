@@ -2316,7 +2316,10 @@ app.post('/mcp', async (c) => {
 
 // Any other method (GET SSE probe, DELETE session-teardown) is meaningless in stateless
 // mode — 405 immediately, before allocating a transport/server. This is the primary leak fix.
-app.all('/mcp', (c) => c.json({ error: 'Method Not Allowed', message: 'The MCP endpoint is stateless; use POST.' }, 405));
+app.all('/mcp', (c) => {
+  c.header('Allow', 'POST, OPTIONS');
+  return c.json({ error: 'Method Not Allowed', message: 'The MCP endpoint is stateless; use POST.' }, 405);
+});
 
 console.log('[mcp] HTTP transport available at /mcp');
 

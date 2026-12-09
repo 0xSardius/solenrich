@@ -48,7 +48,7 @@
         },
         {
           "name": "SOLENRICH_MAX_USD_PER_HOUR",
-          "description": "Local hourly USDC spend cap (default 5.00)",
+          "description": "Local hourly USDC spend cap (default 1.00)",
           "isRequired": false,
           "isSecret": false
         }

@@ -167,21 +167,46 @@ async function dispatchSingle(
         headers: callHeaders,
         format,
         lastPaymentResponse: null,
+        lastMppReceipt: null,
+        lastProvenanceReceipt: null,
+        lastProvenanceSignature: null,
       };
 
       try {
         const text = await runWithMcpContext(invokeCtx, () => tool.def.handler(parsed.data));
-        const receipt = decodeBase64Json(invokeCtx.lastPaymentResponse);
+        const meta: Record<string, unknown> = {};
+        const responseHeaders: Record<string, string> = {};
+
+        if (invokeCtx.lastPaymentResponse) {
+          responseHeaders['payment-response'] = invokeCtx.lastPaymentResponse;
+          const x402Receipt = decodeBase64Json(invokeCtx.lastPaymentResponse);
+          if (x402Receipt) meta['x402/payment-response'] = x402Receipt;
+        }
+        if (invokeCtx.lastMppReceipt) {
+          responseHeaders['payment-receipt'] = invokeCtx.lastMppReceipt;
+          const mppDecoded = decodeBase64Json(invokeCtx.lastMppReceipt);
+          meta['mpp/payment-receipt'] = mppDecoded ?? invokeCtx.lastMppReceipt;
+        }
+        if (invokeCtx.lastProvenanceReceipt && invokeCtx.lastProvenanceSignature) {
+          responseHeaders['x-solenrich-receipt'] = invokeCtx.lastProvenanceReceipt;
+          responseHeaders['x-solenrich-signature'] = invokeCtx.lastProvenanceSignature;
+          const decodedProvenance = decodeBase64Json(invokeCtx.lastProvenanceReceipt);
+          meta['solenrich/provenance'] = {
+            ...(decodedProvenance ? { receipt: decodedProvenance } : {}),
+            receipt_b64url: invokeCtx.lastProvenanceReceipt,
+            signature_b64url: invokeCtx.lastProvenanceSignature,
+            verify_url: `https://www.solenrich.com/verify#receipt=${encodeURIComponent(invokeCtx.lastProvenanceReceipt)}&sig=${encodeURIComponent(invokeCtx.lastProvenanceSignature)}`,
+          };
+        }
+
         const result = {
           content: [{ type: 'text', text }],
-          ...(receipt ? { _meta: { 'x402/payment-response': receipt } } : {}),
+          ...(Object.keys(meta).length > 0 ? { _meta: meta } : {}),
         };
         return {
           status: 200,
           body: rpcResult(id, result),
-          headers: invokeCtx.lastPaymentResponse
-            ? { 'payment-response': invokeCtx.lastPaymentResponse }
-            : undefined,
+          headers: Object.keys(responseHeaders).length > 0 ? responseHeaders : undefined,
         };
       } catch (err) {
         if (err instanceof McpPaymentRequiredError) {

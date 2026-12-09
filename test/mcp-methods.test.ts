@@ -11,14 +11,16 @@ const req = (method: string) =>
   }));
 
 describe('/mcp method gating (OOM guard)', () => {
-  test('GET /mcp → 405 (no SSE stream opened)', async () => {
+  test('GET /mcp → 405 with Allow: POST, OPTIONS (no SSE stream opened)', async () => {
     const res = await req('GET');
     expect(res.status).toBe(405);
+    expect(res.headers.get('allow')).toBe('POST, OPTIONS');
   });
 
-  test('DELETE /mcp → 405', async () => {
+  test('DELETE /mcp → 405 with Allow: POST, OPTIONS', async () => {
     const res = await req('DELETE');
     expect(res.status).toBe(405);
+    expect(res.headers.get('allow')).toBe('POST, OPTIONS');
   });
 
   test('POST /mcp initialize → 200 buffered JSON (not text/event-stream)', async () => {

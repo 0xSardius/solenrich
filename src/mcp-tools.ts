@@ -24,8 +24,13 @@ export interface McpInvokeContext {
   baseUrl?: string;
   headers?: Record<string, string>;
   format?: 'llm' | 'json' | 'both';
-  /** Populated by invoke() when the underlying entrypoint returns a settlement receipt header. */
+  /** Populated by invoke() when the underlying entrypoint returns an x402 Payment-Response header. */
   lastPaymentResponse?: string | null;
+  /** Populated by invoke() when the underlying entrypoint returns an MPP Payment-Receipt header. */
+  lastMppReceipt?: string | null;
+  /** Populated by invoke() when the underlying entrypoint returns Ed25519 provenance receipt headers. */
+  lastProvenanceReceipt?: string | null;
+  lastProvenanceSignature?: string | null;
 }
 
 const invokeStorage = new AsyncLocalStorage<McpInvokeContext>();
@@ -37,7 +42,9 @@ export function runWithMcpContext<T>(ctx: McpInvokeContext, fn: () => Promise<T>
 export function decodeBase64Json(raw: string | null | undefined): Record<string, unknown> | null {
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(Buffer.from(raw, 'base64').toString('utf8'));
+    // Support both standard base64 (x402 headers) and base64url (Ed25519 provenance + MPP receipts).
+    const normalized = raw.replace(/-/g, '+').replace(/_/g, '/');
+    const parsed = JSON.parse(Buffer.from(normalized, 'base64').toString('utf8'));
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
   } catch {
     return null;
@@ -158,6 +165,9 @@ async function invoke(entrypointKey: string, input: Record<string, unknown>): Pr
 
   if (ctx) {
     ctx.lastPaymentResponse = res.headers.get('payment-response') ?? res.headers.get('x-payment-response');
+    ctx.lastMppReceipt = res.headers.get('payment-receipt');
+    ctx.lastProvenanceReceipt = res.headers.get('x-solenrich-receipt');
+    ctx.lastProvenanceSignature = res.headers.get('x-solenrich-signature');
   }
 
   const json = await res.json() as any;

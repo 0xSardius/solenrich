@@ -294,6 +294,59 @@ describe('Remote /mcp paid flow (HTTP x402 + MCP-native _meta + MPP)', () => {
     expect(calls[0].headers['authorization']).toBe('Payment mpp-token-abc');
   });
 
+  test('forwards Ed25519 provenance headers and MPP Payment-Receipt in HTTP headers and result._meta', async () => {
+    const provReceipt = {
+      v: 1,
+      issuer: 'https://api.solenrich.com',
+      kid: 'solenrich-ed25519-2026-01',
+      endpoint: 'due-diligence',
+      captured_at: '2026-12-08T20:00:00.000Z',
+      degraded: false,
+      payload_sha256: 'deadbeef',
+      settlement_tx: null,
+      payment_rail: 'mpp-session',
+    };
+    const provReceiptB64Url = Buffer.from(JSON.stringify(provReceipt), 'utf8').toString('base64url');
+    const provSigB64Url = Buffer.from('fake-64-byte-ed25519-signature-placeholder-for-unit-test-12345678').toString('base64url');
+    const mppReceipt = { method: 'solana', status: 'success', reference: 'channel-abc' };
+    const mppReceiptB64Url = Buffer.from(JSON.stringify(mppReceipt), 'utf8').toString('base64url');
+
+    const fetcher: McpFetcher = async () =>
+      new Response(JSON.stringify({ status: 'succeeded', output: { briefing: 'VERDICT: SAFE' } }), {
+        status: 200,
+        headers: {
+          'content-type': 'application/json',
+          'payment-receipt': mppReceiptB64Url,
+          'x-solenrich-receipt': provReceiptB64Url,
+          'x-solenrich-signature': provSigB64Url,
+        },
+      });
+
+    const out = await dispatchMcpHttp(
+      {
+        jsonrpc: '2.0',
+        id: 19,
+        method: 'tools/call',
+        params: { name: 'due_diligence', arguments: { mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' } },
+      },
+      { fetcher, headers: { authorization: 'Payment mpp-session-token' } },
+    );
+
+    expect(out.status).toBe(200);
+    expect(out.headers?.['payment-receipt']).toBe(mppReceiptB64Url);
+    expect(out.headers?.['x-solenrich-receipt']).toBe(provReceiptB64Url);
+    expect(out.headers?.['x-solenrich-signature']).toBe(provSigB64Url);
+
+    const body = out.body as any;
+    expect(body.result._meta['mpp/payment-receipt']).toEqual(mppReceipt);
+    expect(body.result._meta['solenrich/provenance'].receipt).toEqual(provReceipt);
+    expect(body.result._meta['solenrich/provenance'].receipt_b64url).toBe(provReceiptB64Url);
+    expect(body.result._meta['solenrich/provenance'].signature_b64url).toBe(provSigB64Url);
+    expect(body.result._meta['solenrich/provenance'].verify_url).toBe(
+      `https://www.solenrich.com/verify#receipt=${encodeURIComponent(provReceiptB64Url)}&sig=${encodeURIComponent(provSigB64Url)}`,
+    );
+  });
+
   test('refused settlement propagates payment-response errorReason on HTTP 402', async () => {
     const { fetcher } = makeFakePaywallFetcher();
     const out = await dispatchMcpHttp(
