@@ -17,6 +17,7 @@ import {
   priceUsdToCredits,
 } from '../src/lib/api-keys';
 import { BillingService } from '../src/lib/billing';
+import Stripe from 'stripe';
 import { extractCaller } from '../src/lib/caller-id';
 import { extractSettlementMeta } from '../src/lib/provenance';
 import { paywallClosedMiddleware } from '../src/lib/payment-guard';
@@ -272,6 +273,57 @@ describe('BillingService Stripe webhook provisioning, renewal, and cancellation'
     const afterCancel = await apiKeys.authorizeAndCharge({ rawKey: proKey, endpointKey: 'parse-transaction' });
     expect(afterCancel.ok).toBe(false);
     if (!afterCancel.ok) expect(afterCancel.status).toBe(403);
+  });
+
+  test('handleWebhook verifies real Stripe HMAC signatures asynchronously under Bun', async () => {
+    const cache = new Cache({ memoryOnly: true });
+    const apiKeys = new ApiKeyManager({ cache });
+    const secret = 'whsec_test_solenrich_bun_async_secret';
+    const stripeClient = new Stripe('sk_test_dummy');
+    const billing = new BillingService({
+      apiKeys,
+      stripeClient,
+      config: {
+        stripeSecretKey: 'sk_test_dummy',
+        stripeProPriceId: 'price_test_dummy',
+        stripeWebhookSecret: secret,
+        stripeProPaymentLink: '',
+        siteUrl: 'https://www.solenrich.com',
+      },
+    });
+
+    const payload = JSON.stringify({
+      id: 'evt_test_async_1',
+      object: 'event',
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: 'cs_live_async_verify_1234',
+          customer: 'cus_async_1',
+          subscription: 'sub_async_1',
+          customer_details: { email: 'async@example.com' },
+        },
+      },
+    });
+
+    const validSig = await stripeClient.webhooks.generateTestHeaderStringAsync({
+      payload,
+      secret,
+    });
+
+    const okRes = await billing.handleWebhook(payload, validSig);
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.eventType).toBe('checkout.session.completed');
+      expect(okRes.action).toMatch(/^minted:sl_pro_/);
+    }
+
+    const badRes = await billing.handleWebhook(payload, 't=1234567890,v1=deadbeef');
+    expect(badRes.ok).toBe(false);
+    if (!badRes.ok) {
+      expect(badRes.status).toBe(400);
+      expect(badRes.error).not.toContain('SubtleCryptoProvider');
+    }
   });
 });
 

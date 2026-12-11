@@ -166,7 +166,12 @@ export class BillingService {
 
     let event: Stripe.Event;
     try {
-      event = this.stripe.webhooks.constructEvent(rawBody, signatureHeader, this.cfg.stripeWebhookSecret);
+      // Bun uses Stripe's SubtleCryptoProvider, which requires constructEventAsync.
+      event = await this.stripe.webhooks.constructEventAsync(
+        rawBody,
+        signatureHeader,
+        this.cfg.stripeWebhookSecret,
+      );
     } catch (err) {
       return {
         ok: false,
