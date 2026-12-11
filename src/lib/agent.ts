@@ -19,6 +19,15 @@ import {
   createPositionWatchStream,
   POSITION_WATCH_OPEN_USD,
 } from "./position-watch-stream";
+import {
+  ApiKeyManager,
+  POSITION_WATCH_API_KEY_CREDITS,
+  extractApiKey,
+  type ApiKeyChargeSuccess,
+  type ApiKeyPlanId,
+  type ApiKeyStatus,
+} from "./api-keys";
+import { BillingService } from "./billing";
 import { createAgent } from "@lucid-agents/core";
 import { http } from "@lucid-agents/http";
 // NOTE: Lucid's payments plugin only supports EVM (ExactEvmScheme).
@@ -150,6 +159,10 @@ const { app, addEntrypoint } = await createAgentApp(agent, { beforeMount: blockT
 // them across different backends (Redis vs in-memory).
 
 const cache = new Cache();
+const apiKeyManager = new ApiKeyManager({ cache });
+const billingService = new BillingService({ apiKeys: apiKeyManager });
+/** Tracks requests authorized via API key so x402/MPP/paywallClosed step aside cleanly. */
+const apiKeyAuthByReq = new WeakMap<Request, ApiKeyChargeSuccess>();
 
 // --- Metrics middleware (fire-and-forget Redis counters) ---
 // Registered BEFORE the payment middleware so the request body can be cloned
@@ -276,6 +289,7 @@ app.use('/entrypoints/*/invoke', async (c, next) => {
   // 2026-08-02 (found via the paid-200-attributed-to-IP diagnostic).
   const xPaymentHeader = c.req.header('payment-signature') ?? c.req.header('x-payment');
   const authHeader = c.req.header('authorization');
+  const apiKeyHeader = c.req.header('x-api-key');
   const forwardedFor = c.req.header('x-forwarded-for');
 
   await next();
@@ -297,7 +311,7 @@ app.use('/entrypoints/*/invoke', async (c, next) => {
   // grep '[invoke]' in Railway logs answers it from now on. Payer is the x402
   // wallet (public), the MPP credential hash, or an IP for unpaid calls.
   const endpointKey = c.req.path.split('/')[2];
-  const payer = extractCaller(xPaymentHeader, authHeader, forwardedFor) ?? 'unknown';
+  const payer = extractCaller(xPaymentHeader, authHeader, forwardedFor, apiKeyHeader) ?? 'unknown';
   const redisUsed = cache.commandCount - redisBefore;
   // user-agent names the client (x402 fetch lib, pay CLI, python, a platform)
   // — the only hint we get about WHERE a caller found us (2026-09-16: the
@@ -342,6 +356,7 @@ app.use('/entrypoints/*/invoke', async (c, next) => {
           c.res.headers.get('payment-response') ?? c.res.headers.get('x-payment-response'),
           authHeader,
           isFree,
+          apiKeyAuthByReq.has(c.req.raw),
         );
         const signed = provenanceSigner.signResponse({
           endpoint: endpointKey,
@@ -376,7 +391,7 @@ app.use('/entrypoints/*/invoke', async (c, next) => {
     metricsCache.incr(`metrics:calls:total:${date}`, METRICS_TTL).catch(warnWrite);
 
     // Distinct-caller tracking — Feed V1 validation gate prerequisite
-    const caller = extractCaller(xPaymentHeader, authHeader, forwardedFor);
+    const caller = extractCaller(xPaymentHeader, authHeader, forwardedFor, apiKeyHeader);
     if (caller) {
       metricsCache.sadd(`metrics:callers:${endpoint}:${date}`, caller, METRICS_TTL).catch(warnWrite);
       metricsCache.sadd(`metrics:callers:total:${date}`, caller, METRICS_TTL).catch(warnWrite);
@@ -484,6 +499,37 @@ if (PAYMENTS_ENABLED) {
 // cannot be installed there, paid routes return 503 (see the else-if below).
 const PAYMENTS_REQUIRED = paymentsRequired(process.env);
 const PAYWALL_CLOSED = PAYMENTS_REQUIRED && !(PAYMENTS_ENABLED && resourceServer);
+
+// --- Credit-Weighted Developer API Keys (Pillar 0) ---
+// Runs ahead of x402 / MPP. Requests WITHOUT an `sl_free_...` or `sl_pro_...`
+// key return `next()` immediately with zero Redis calls and zero behavior change.
+app.use("/entrypoints/*", async (c, next) => {
+  if (c.req.method !== 'POST') return next();
+  const [, , key = '', action = ''] = c.req.path.split('/');
+  if (!key || (action !== 'invoke' && action !== 'stream')) return next();
+
+  const rawKey = extractApiKey((name) => c.req.header(name));
+  if (!rawKey) return next();
+
+  const charge = await apiKeyManager.authorizeAndCharge({ rawKey, endpointKey: key });
+  if (!charge.ok) {
+    if (charge.headers) {
+      for (const [hk, hv] of Object.entries(charge.headers)) c.header(hk, hv);
+    }
+    return c.json(
+      {
+        error: charge.code,
+        message: charge.message,
+        ...(charge.details ?? {}),
+      },
+      charge.status,
+    );
+  }
+
+  apiKeyAuthByReq.set(c.req.raw, charge);
+  for (const [hk, hv] of Object.entries(charge.headers)) c.header(hk, hv);
+  await next();
+});
 
 if (PAYMENTS_ENABLED && resourceServer) {
 
@@ -656,6 +702,11 @@ if (PAYMENTS_ENABLED && resourceServer) {
   // Authorization: Payment → skip x402 ONLY when MPP is installed (mppActive);
   // otherwise x402 handles the request, so a stray header cannot skip payment.
   app.use("/entrypoints/*", async (c, next) => {
+    if (apiKeyAuthByReq.has(c.req.raw)) {
+      // Authorized & charged via Developer API key — skip x402
+      await next();
+      return;
+    }
     if (shouldRouteToSolanaSession((n) => c.req.header(n), !!solanaSessionSystem)) {
       // Solana MPP session challenge request or session voucher credential
       await next();
@@ -691,7 +742,11 @@ if (PAYMENTS_ENABLED && resourceServer) {
         cache,
       });
       for (const [key, price] of Object.entries(PRICING)) {
-        app.use(`/entrypoints/${key}/invoke`, solanaSessionSystem.middlewareFor(key, price));
+        const sessionMw = solanaSessionSystem.middlewareFor(key, price);
+        app.use(`/entrypoints/${key}/invoke`, async (c, next) => {
+          if (apiKeyAuthByReq.has(c.req.raw)) return next();
+          return sessionMw(c, next);
+        });
       }
       console.log(`[mpp-session] Solana MPP Session Channels enabled on ${Object.keys(PRICING).length} endpoints — network=${solanaSessionSystem.info.network}, cap=$${solanaSessionSystem.info.cap_usd} USDC, operator=${solanaSessionSystem.info.operator}`);
     } catch (err) {
@@ -737,6 +792,7 @@ if (PAYMENTS_ENABLED && resourceServer) {
         // enriched 200. This also preserves x402's 402 challenge on the first
         // request (no-payment-yet case), so the client gets the right feePayer.
         app.use(`/entrypoints/${key}/invoke`, async (c, next) => {
+          if (apiKeyAuthByReq.has(c.req.raw)) return next();
           const auth = c.req.header('authorization');
           const hasMppCredential = auth?.startsWith('Payment ') && !isSolanaMppCredential(auth);
           if (!hasMppCredential) return next();
@@ -750,7 +806,7 @@ if (PAYMENTS_ENABLED && resourceServer) {
 } else if (PAYWALL_CLOSED) {
   // Fail closed (src/lib/payment-guard.ts): without the x402 middleware, Lucid
   // would serve every paid endpoint free. Registered before addEntrypoint.
-  app.use("/entrypoints/*", paywallClosedMiddleware(FREE_ENDPOINTS));
+  app.use("/entrypoints/*", paywallClosedMiddleware(FREE_ENDPOINTS, (req) => apiKeyAuthByReq.has(req)));
   console.error(`[x402] PAYWALL CLOSED — ${!PAYMENTS_ENABLED ? 'PAYMENTS_ENABLED is not "true" or AGENT_WALLET_ADDRESS is empty' : 'facilitator init failed'}. Paid endpoints return 503 until a redeploy fixes it.`);
 } else if (!PAYMENTS_ENABLED) {
   console.log("[x402] Payments disabled (not production) — paid endpoints run unpaid. Set AGENT_WALLET_ADDRESS and PAYMENTS_ENABLED=true to enable");
@@ -2147,13 +2203,44 @@ const positionWatchStream = createPositionWatchStream({
 app.use('/streams/*', cors({
   origin: '*',
   allowMethods: ['GET', 'POST', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization', 'X-Payment-Protocol', 'X-MPP-Intent'],
-  exposeHeaders: ['WWW-Authenticate', 'Payment-Receipt'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'X-Payment-Protocol', 'X-MPP-Intent'],
+  exposeHeaders: [
+    'WWW-Authenticate',
+    'Payment-Receipt',
+    'X-SolEnrich-Plan',
+    'X-SolEnrich-Credits-Cost',
+    'X-SolEnrich-Credits-Remaining',
+    'X-SolEnrich-Credits-Limit',
+    'X-SolEnrich-Credits-Reset',
+  ],
 }));
 
 app.get('/streams/position-watch', (c) => {
   c.header('Cache-Control', 'public, max-age=300');
   return c.json(positionWatchStream.discoveryDoc());
+});
+
+// Allow Pro API keys to open Position Guard SSE streams (10 credits per stream open).
+app.use('/streams/position-watch', async (c, next) => {
+  if (c.req.method !== 'POST') return next();
+  const rawKey = extractApiKey((name) => c.req.header(name));
+  if (!rawKey) return next();
+
+  const charge = await apiKeyManager.authorizeAndCharge({
+    rawKey,
+    endpointKey: 'position-watch-stream',
+    costCredits: POSITION_WATCH_API_KEY_CREDITS,
+    isStream: true,
+  });
+  if (!charge.ok) {
+    if (charge.headers) {
+      for (const [hk, hv] of Object.entries(charge.headers)) c.header(hk, hv);
+    }
+    return c.json({ error: charge.code, message: charge.message, ...(charge.details ?? {}) }, charge.status);
+  }
+  apiKeyAuthByReq.set(c.req.raw, charge);
+  for (const [hk, hv] of Object.entries(charge.headers)) c.header(hk, hv);
+  await next();
 });
 
 if (solanaSessionSystem) {
@@ -2164,14 +2251,16 @@ if (solanaSessionSystem) {
   );
   app.use('/streams/position-watch', async (c, next) => {
     if (c.req.method !== 'POST') return next();
+    if (apiKeyAuthByReq.has(c.req.raw)) return next();
     return positionWatchMppMw(c, next);
   });
 } else if (PAYMENTS_ENABLED || PAYWALL_CLOSED) {
   app.use('/streams/position-watch', async (c, next) => {
     if (c.req.method !== 'POST') return next();
+    if (apiKeyAuthByReq.has(c.req.raw)) return next();
     return c.json(
       {
-        error: 'Solana MPP sessions are required for /streams/position-watch (set MPP_SECRET_KEY + AGENT_WALLET_ADDRESS).',
+        error: 'Solana MPP sessions or a Pro API key are required for /streams/position-watch.',
       },
       503,
     );
@@ -2180,6 +2269,183 @@ if (solanaSessionSystem) {
 
 app.post('/streams/position-watch', (c) => positionWatchStream.handler(c));
 console.log('[streams] Metered Position Guard SSE available at POST /streams/position-watch');
+
+// --- Developer API Keys & Stripe Pro Billing Routes (Pillar 0) ---
+
+app.use('/keys/*', cors({
+  origin: '*',
+  allowMethods: ['GET', 'POST', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-API-Key'],
+}));
+
+app.use('/billing/*', cors({
+  origin: '*',
+  allowMethods: ['GET', 'POST', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization', 'X-API-Key'],
+}));
+
+function isAdminAuthorized(authHeader: string | undefined): boolean {
+  const token = process.env.METRICS_TOKEN;
+  if (token) return timingSafeBearerMatch(authHeader, token);
+  // In local dev/test without METRICS_TOKEN and without production payments, allow admin calls.
+  return !PAYMENTS_ENABLED && !PAYMENTS_REQUIRED;
+}
+
+app.post('/keys/free', async (c) => {
+  let body: Record<string, unknown>;
+  try {
+    body = (await c.req.json()) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'invalid_json', message: 'Expected JSON body: { "email": "you@domain.com" }' }, 400);
+  }
+  const email = typeof body?.email === 'string' ? body.email : '';
+  const result = await apiKeyManager.issueFreeKey({ email, ip: clientIp(c) });
+  if (!result.ok) {
+    return c.json({ error: result.code, message: result.message }, result.status);
+  }
+  return c.json(
+    {
+      api_key: result.rawKey,
+      prefix: result.record.prefix,
+      plan: result.plan.id,
+      plan_label: result.plan.label,
+      credits_limit: result.record.creditsLimit,
+      window: result.plan.window,
+      burst_per_minute: result.plan.burstPerMinute,
+      max_single_call_credits: result.plan.maxSingleCallCredits,
+      note: 'Store this key securely now — it is hashed server-side and cannot be shown again.',
+    },
+    201,
+  );
+});
+
+app.get('/keys/usage', async (c) => {
+  const rawKey = extractApiKey((name) => c.req.header(name));
+  if (!rawKey) {
+    return c.json({ error: 'missing_api_key', message: 'Pass X-API-Key or Authorization: Bearer sl_...' }, 401);
+  }
+  const usage = await apiKeyManager.getUsage(rawKey);
+  if (!usage) {
+    return c.json({ error: 'invalid_api_key', message: 'API key not found.' }, 401);
+  }
+  return c.json(usage);
+});
+
+app.post('/admin/keys', async (c) => {
+  if (!isAdminAuthorized(c.req.header('authorization'))) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+  let body: Record<string, unknown>;
+  try {
+    body = (await c.req.json()) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'invalid_json' }, 400);
+  }
+  const plan: ApiKeyPlanId = body?.plan === 'free' ? 'free' : 'pro';
+  const email = typeof body?.email === 'string' ? body.email : null;
+  const label = typeof body?.label === 'string' ? body.label : 'admin-minted';
+  const creditsLimit =
+    typeof body?.credits_limit === 'number' && Number.isInteger(body.credits_limit) && body.credits_limit > 0
+      ? body.credits_limit
+      : undefined;
+
+  const minted = await apiKeyManager.mintKey({ plan, email, label, creditsLimit });
+  return c.json(
+    {
+      api_key: minted.rawKey,
+      prefix: minted.record.prefix,
+      plan: minted.record.plan,
+      credits_limit: minted.record.creditsLimit,
+      email: minted.record.email,
+      label: minted.record.label,
+      created_at: minted.record.createdAt,
+    },
+    201,
+  );
+});
+
+app.post('/admin/keys/:prefix/status', async (c) => {
+  if (!isAdminAuthorized(c.req.header('authorization'))) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+  const prefix = c.req.param('prefix');
+  let body: Record<string, unknown>;
+  try {
+    body = (await c.req.json()) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'invalid_json' }, 400);
+  }
+  const status = body?.status;
+  if (status !== 'active' && status !== 'suspended' && status !== 'revoked') {
+    return c.json({ error: 'invalid_status', message: 'status must be active, suspended, or revoked' }, 400);
+  }
+  const updated = await apiKeyManager.setStatusByPrefix(prefix, status as ApiKeyStatus);
+  if (!updated) {
+    return c.json({ error: 'not_found', message: `No API key found for prefix ${prefix}` }, 404);
+  }
+  return c.json({ prefix: updated.prefix, plan: updated.plan, status: updated.status, updated_at: updated.updatedAt });
+});
+
+app.get('/billing/status', (c) => {
+  c.header('Cache-Control', 'public, max-age=60');
+  return c.json(billingService.statusDoc());
+});
+
+app.post('/billing/checkout', async (c) => {
+  let body: Record<string, unknown> = {};
+  try {
+    const text = await c.req.text();
+    if (text.trim()) body = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'invalid_json' }, 400);
+  }
+  const email = typeof body?.email === 'string' ? body.email : undefined;
+  const res = await billingService.createProCheckoutSession({ email });
+  if (!res.ok) {
+    return c.json({ error: res.error }, res.status);
+  }
+  return c.json({ url: res.url, session_id: res.sessionId });
+});
+
+app.get('/billing/reveal', async (c) => {
+  const sessionId = c.req.query('session_id') ?? '';
+  const res = await billingService.revealCheckoutKey(sessionId);
+  if (!res.ok) {
+    return c.json({ error: res.error }, res.status);
+  }
+  return c.json({
+    api_key: res.reveal.rawKey,
+    prefix: res.reveal.prefix,
+    plan: res.reveal.plan,
+    credits_limit: res.reveal.creditsLimit,
+    email: res.reveal.email,
+    created_at: res.reveal.createdAt,
+  });
+});
+
+app.post('/billing/portal', async (c) => {
+  const rawKey = extractApiKey((name) => c.req.header(name));
+  if (!rawKey) {
+    return c.json({ error: 'Pass X-API-Key or Authorization: Bearer sl_pro_...' }, 401);
+  }
+  const res = await billingService.createCustomerPortalSession(rawKey);
+  if (!res.ok) {
+    return c.json({ error: res.error }, res.status);
+  }
+  return c.json({ url: res.url });
+});
+
+app.post('/billing/webhook', async (c) => {
+  const rawBody = await c.req.text();
+  const sig = c.req.header('stripe-signature');
+  const res = await billingService.handleWebhook(rawBody, sig);
+  if (!res.ok) {
+    return c.json({ error: res.error }, res.status);
+  }
+  return c.json({ received: true, event_type: res.eventType, action: res.action });
+});
+
+console.log(`[keys] Developer API keys active (Free 100/day, Pro 50k/mo; Stripe Checkout ${billingService.checkoutEnabled ? 'enabled' : 'standby'})`);
 
 app.get("/agent-card-extended", (c) => {
   return c.json({
@@ -2240,6 +2506,7 @@ app.use('/mcp', cors({
     'payment-signature',
     'x-payment',
     'authorization',
+    'x-api-key',
     'x-payment-protocol',
     'x-mpp-intent',
     'x-mcp-payment-mode',
@@ -2256,6 +2523,11 @@ app.use('/mcp', cors({
     'payment-receipt',
     'x-solenrich-receipt',
     'x-solenrich-signature',
+    'x-solenrich-plan',
+    'x-solenrich-credits-cost',
+    'x-solenrich-credits-remaining',
+    'x-solenrich-credits-limit',
+    'x-solenrich-credits-reset',
   ],
 }));
 
@@ -2275,6 +2547,7 @@ const MCP_FORWARD_HEADERS = [
   'payment-signature',
   'x-payment',
   'authorization',
+  'x-api-key',
   'x-payment-protocol',
   'x-mpp-intent',
   'user-agent',
@@ -2323,4 +2596,4 @@ app.all('/mcp', (c) => {
 
 console.log('[mcp] HTTP transport available at /mcp');
 
-export { app, addEntrypoint, agent };
+export { app, addEntrypoint, agent, apiKeyManager, billingService };

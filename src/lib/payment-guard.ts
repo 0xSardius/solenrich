@@ -82,11 +82,15 @@ export function decodePaymentFailureReason(headers: Pick<Headers, 'get'>): strin
  * `/entrypoints` list stays open. Register before the entrypoints are added so
  * it runs ahead of Lucid's handlers.
  */
-export function paywallClosedMiddleware(freeKeys: readonly string[]): MiddlewareHandler {
+export function paywallClosedMiddleware(
+  freeKeys: readonly string[],
+  isBypassed?: (req: Request) => boolean,
+): MiddlewareHandler {
   const free = new Set(freeKeys);
   return async (c, next) => {
     const [, , key = '', action = ''] = c.req.path.split('/');
     if (!key || free.has(key) || (action !== 'invoke' && action !== 'stream')) return next();
+    if (isBypassed?.(c.req.raw)) return next();
     return c.json(
       {
         error: 'payments_unavailable',

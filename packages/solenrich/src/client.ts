@@ -83,6 +83,8 @@ const SOLANA_V1_NETWORKS = ['solana', 'solana-devnet', 'solana-testnet'] as cons
 export interface SolEnrichClientOptions {
   /** Base URL of the SolEnrich API (default: https://api.solenrich.com). */
   baseUrl?: string;
+  /** Optional SolEnrich Developer API key (`sl_free_...` or `sl_pro_...`). */
+  apiKey?: string;
   /** Solana private key (base58 or 64-byte JSON array). */
   solanaPrivateKey?: string;
   /** Custom Solana RPC URL (strongly recommended; avoids public mainnet-beta drops). */
@@ -200,6 +202,7 @@ export interface SolEnrichClient {
   clearCache(): void;
   fetchSigningKeys(forceRefresh?: boolean): Promise<SigningKeyEntry[]>;
   verifyResponse(res: Pick<SolEnrichResponse, 'rawBody' | 'headers'>): Promise<VerifyReceiptResult>;
+  getKeyUsage(): Promise<Record<string, any>>;
   getMppSessionInfo(): Promise<MppSessionInfo>;
   watchPositions(input: PositionWatchStreamInput, opts?: PositionWatchStreamOptions): AsyncGenerator<PositionWatchEvent, void, void>;
 
@@ -277,6 +280,7 @@ export interface SolEnrichClient {
 
 export async function createSolEnrichClient(opts: SolEnrichClientOptions = {}): Promise<SolEnrichClient> {
   const baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '');
+  const apiKey = opts.apiKey?.trim() || undefined;
   const baseFetch: FetchLike = opts.baseFetch ?? globalThis.fetch;
   const now = opts.now ?? (() => Date.now());
   const cacheEnabled = opts.cache ?? true;
@@ -346,7 +350,7 @@ export async function createSolEnrichClient(opts: SolEnrichClientOptions = {}): 
   });
 
   let lastCallCostUsd = 0;
-  const paidFetch: FetchLike = client
+  const rawPaidFetch: FetchLike = client
     ? createHardenedPaidFetch(baseFetch, client, guard, {
         preferredNetworks: preferredNetworks.length > 0 ? preferredNetworks : ['solana', 'eip155:8453'],
         maxTransientRetries: opts.maxTransientRetries,
@@ -356,6 +360,14 @@ export async function createSolEnrichClient(opts: SolEnrichClientOptions = {}): 
         },
       })
     : baseFetch;
+
+  const paidFetch: FetchLike = apiKey
+    ? (input, init) => {
+        const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+        if (!headers.has('x-api-key')) headers.set('x-api-key', apiKey);
+        return rawPaidFetch(input, { ...init, headers });
+      }
+    : rawPaidFetch;
 
   const dedupCache = new Map<string, CacheRecord>();
   let signingKeysCache: { fetchedAt: number; keys: SigningKeyEntry[] } | null = null;
@@ -485,6 +497,18 @@ export async function createSolEnrichClient(opts: SolEnrichClientOptions = {}): 
     return result;
   }
 
+  async function getKeyUsage(): Promise<Record<string, any>> {
+    if (!apiKey) {
+      throw new Error('getKeyUsage() requires apiKey to be configured in createSolEnrichClient({ apiKey }).');
+    }
+    const res = await baseFetch(`${baseUrl}/keys/usage`, {
+      headers: { Accept: 'application/json', 'User-Agent': userAgent, 'X-API-Key': apiKey },
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`Failed to fetch key usage: HTTP ${res.status} ${text.slice(0, 200)}`);
+    return JSON.parse(text) as Record<string, any>;
+  }
+
   async function getMppSessionInfo(): Promise<MppSessionInfo> {
     const res = await baseFetch(`${baseUrl}/mpp/sessions`, {
       headers: { Accept: 'application/json', 'User-Agent': userAgent },
@@ -577,6 +601,7 @@ export async function createSolEnrichClient(opts: SolEnrichClientOptions = {}): 
     clearCache: () => dedupCache.clear(),
     fetchSigningKeys,
     verifyResponse,
+    getKeyUsage,
     getMppSessionInfo,
     watchPositions,
 

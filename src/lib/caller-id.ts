@@ -16,6 +16,7 @@
 
 import { VersionedTransaction } from '@solana/web3.js';
 import { createHash } from 'node:crypto';
+import { apiKeyPrefix } from './api-keys';
 
 // Log each unrecognized x402 payload shape once (keys only, never values) so
 // prod tells us what to parse next instead of silently counting `x402:unknown`.
@@ -32,7 +33,12 @@ export function extractCaller(
   xPayment: string | undefined,
   auth: string | undefined,
   forwardedFor: string | undefined,
+  apiKeyHeader?: string | undefined,
 ): string | null {
+  const rawApiKey = apiKeyHeader?.trim() || (auth && /^Bearer\s+sl_/i.test(auth.trim()) ? auth.trim().replace(/^Bearer\s+/i, '').trim() : '');
+  if (rawApiKey) {
+    return `key:${apiKeyPrefix(rawApiKey)}`;
+  }
   if (xPayment) {
     try {
       const decoded = JSON.parse(Buffer.from(xPayment, 'base64').toString('utf8'));

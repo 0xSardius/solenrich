@@ -18,8 +18,10 @@ async function runMcpBridge(): Promise<void> {
   const mcpUrl = `${baseUrl}/mcp`;
   const dryRun = process.env.SOLENRICH_DRY_RUN?.toLowerCase() === 'true';
 
+  const apiKey = process.env.SOLENRICH_API_KEY?.trim() || undefined;
   const sol = await createSolEnrichClient({
     baseUrl,
+    apiKey,
     solanaPrivateKey: process.env.SOLANA_PRIVATE_KEY,
     solanaRpcUrl: process.env.SOLANA_RPC_URL,
     heliusApiKey: process.env.HELIUS_API_KEY,
@@ -38,7 +40,9 @@ async function runMcpBridge(): Promise<void> {
   });
 
   const s = sol.guard.summary();
-  if (sol.wallets.solana || sol.wallets.base) {
+  if (apiKey) {
+    console.error(`[solenrich-mcp] API key mode (${apiKey.slice(0, 12)}…) → ${mcpUrl}`);
+  } else if (sol.wallets.solana || sol.wallets.base) {
     const rails = [
       sol.wallets.solana ? `solana:${sol.wallets.solana.slice(0, 6)}…${sol.wallets.solana.slice(-4)}` : null,
       sol.wallets.base ? `base:${sol.wallets.base.slice(0, 6)}…${sol.wallets.base.slice(-4)}` : null,
@@ -110,10 +114,11 @@ async function runQuickCheck(mint: string | undefined): Promise<void> {
     process.exit(1);
   }
   const baseUrl = (process.env.SOLENRICH_URL ?? DEFAULT_BASE_URL).replace(/\/$/, '');
-  const hasKey = !!(process.env.SOLANA_PRIVATE_KEY || process.env.EVM_PRIVATE_KEY);
+  const apiKey = process.env.SOLENRICH_API_KEY?.trim() || undefined;
+  const hasKey = !!(apiKey || process.env.SOLANA_PRIVATE_KEY || process.env.EVM_PRIVATE_KEY);
 
   if (!hasKey) {
-    console.error('No SOLANA_PRIVATE_KEY set — running free /demo/enrich (10/hr limit)...\n');
+    console.error('No SOLENRICH_API_KEY or SOLANA_PRIVATE_KEY set — running free /demo/enrich (10/hr limit)...\n');
     const res = await fetch(`${baseUrl}/demo/enrich`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -127,6 +132,7 @@ async function runQuickCheck(mint: string | undefined): Promise<void> {
   const dryRun = process.env.SOLENRICH_DRY_RUN?.toLowerCase() === 'true';
   const sol = await createSolEnrichClient({
     baseUrl,
+    apiKey,
     solanaPrivateKey: process.env.SOLANA_PRIVATE_KEY,
     solanaRpcUrl: process.env.SOLANA_RPC_URL,
     heliusApiKey: process.env.HELIUS_API_KEY,

@@ -24,7 +24,7 @@ const PKCS8_ED25519_PREFIX = Buffer.from('302e020100300506032b657004220420', 'he
 const SPKI_ED25519_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
-export type PaymentRail = 'x402-solana' | 'x402-base' | 'mpp-stripe' | 'mpp-session' | 'free';
+export type PaymentRail = 'x402-solana' | 'x402-base' | 'mpp-stripe' | 'mpp-session' | 'api-key' | 'free';
 
 export interface ProvenanceReceipt {
   v: 1;
@@ -311,8 +311,10 @@ export function extractSettlementMeta(
   paymentResponseHeader: string | null,
   mppAuthHeader: string | undefined,
   isFreeEndpoint: boolean,
+  hasApiKey = false,
 ): { settlementTx: string | null; paymentRail: PaymentRail } {
   if (isFreeEndpoint) return { settlementTx: null, paymentRail: 'free' };
+  if (hasApiKey) return { settlementTx: null, paymentRail: 'api-key' };
   if (paymentResponseHeader) {
     try {
       const decoded = JSON.parse(Buffer.from(paymentResponseHeader, 'base64').toString('utf8')) as Record<string, unknown>;

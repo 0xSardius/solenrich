@@ -71,6 +71,8 @@ jobs:
       - run: bun test test/mpp-session.test.ts
       # Milestone 5: Position Guard metered SSE stream (/streams/position-watch + MeteredSseSession).
       - run: bun test test/position-watch-stream.test.ts
+      # Pillar 0: Credit-weighted Developer API Keys, Free/Pro plans, Stripe webhook provisioning.
+      - run: bun test test/api-keys.test.ts
       # Fail-closed paywall (2026-10-31): production without x402 middleware returns 503, never free data.
       - run: bun test test/payment-guard.test.ts
       # audace-intent-check (2026-11-01): direction, snapshot clock, fail-closed buys, mainnet rules.

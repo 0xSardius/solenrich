@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#06060A">
+  <title>Pricing &amp; API Keys — SolEnrich</title>
+  <meta name="description" content="Start free with a SolEnrich Sandbox API key (100 credits/day), upgrade to Pro ($39/mo for 50,000 credits), or pay per call autonomously with x402 and Solana MPP.">
+
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="https://www.solenrich.com/pricing">
+  <meta property="og:url" content="https://www.solenrich.com/pricing">
+  <meta property="og:title" content="Pricing &amp; API Keys — SolEnrich">
+  <meta property="og:description" content="Free Developer Sandbox key, $39/mo Pro credit plan, or zero-signup pay-per-call x402 and Solana MPP sessions across 53 Solana endpoints.">
+  <meta property="og:image" content="https://www.solenrich.com/og-image.png?v=1">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Pricing &amp; API Keys — SolEnrich">
+  <meta name="twitter:description" content="Free Developer Sandbox key, $39/mo Pro plan, or autonomous x402 / Solana MPP pay-per-call.">
+  <meta name="twitter:image" content="https://www.solenrich.com/og-image.png?v=1">
+
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/favicon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <script>document.documentElement.className = 'js';</script>
+  <link rel="stylesheet" href="/site.css">
+
+  <style>
+    .container-main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 112px 24px 80px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .page-header {
+      margin-bottom: 40px;
+      max-width: 780px;
+    }
+    .page-header h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(2rem, 4vw, 2.85rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin-bottom: 14px;
+    }
+    .page-header .lede {
+      font-size: 16px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    .pill-strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(20, 241, 149, 0.06);
+      border: 1px solid rgba(20, 241, 149, 0.22);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .pill-strip strong { color: var(--sol-green); font-weight: 600; }
+
+    /* Post-Stripe Checkout reveal banner */
+    .banner {
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 28px;
+      border: 1px solid rgba(20, 241, 149, 0.35);
+      background: rgba(20, 241, 149, 0.08);
+    }
+    .banner[hidden] { display: none; }
+    .banner.banner-warn {
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .banner h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+    .banner p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    /* Pricing cards grid */
+    .plans-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      margin-bottom: 44px;
+      align-items: stretch;
+    }
+    @media (max-width: 1024px) {
+      .plans-grid { grid-template-columns: 1fr; }
+    }
+
+    .plan-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 26px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+    }
+    .plan-card.plan-featured {
+      border-color: rgba(20, 241, 149, 0.45);
+      background: linear-gradient(180deg, rgba(20, 241, 149, 0.06) 0%, var(--bg-card) 45%);
+      box-shadow: 0 0 36px rgba(20, 241, 149, 0.08);
+    }
+    .plan-badge {
+      display: inline-flex;
+      align-items: center;
+      align-self: flex-start;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+    }
+    .plan-featured .plan-badge {
+      color: #06060A;
+      background: var(--sol-green);
+      border-color: transparent;
+    }
+    .plan-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .plan-price {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    .plan-price .amount {
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+    }
+    .plan-price .period {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .plan-desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+    .plan-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      flex: 1;
+    }
+    .plan-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      line-height: 1.45;
+    }
+    .plan-list li::before {
+      content: '✓';
+      color: var(--sol-green);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .plan-list code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+
+    /* Forms & inputs */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .hint {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    .field input[type="email"],
+    .field input[type="text"] {
+      width: 100%;
+      background: #0A0A10;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      padding: 11px 13px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field input:focus {
+      outline: none;
+      border-color: var(--sol-green);
+      box-shadow: 0 0 0 3px rgba(20, 241, 149, 0.14);
+    }
+    .field input:user-invalid {
+      border-color: #f87171;
+      background: rgba(239, 68, 68, 0.08);
+    }
+    .field input:user-valid {
+      border-color: rgba(20, 241, 149, 0.55);
+    }
+    .error-msg {
+      display: none;
+      font-size: 12.5px;
+      color: #fca5a5;
+      line-height: 1.4;
+    }
+    .field input:user-invalid + .error-msg {
+      display: block;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-decoration: none;
+      transition: opacity 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--sol-green);
+      color: #06060A;
+      width: 100%;
+    }
+    @media (hover: hover) {
+      .btn-primary:hover:not(:disabled) { opacity: 0.9; }
+    }
+    .btn-secondary {
+      background: rgba(153, 69, 255, 0.14);
+      color: var(--text-primary);
+      border-color: rgba(153, 69, 255, 0.45);
+      width: 100%;
+    }
+    @media (hover: hover) {
+      .btn-secondary:hover:not(:disabled) { background: rgba(153, 69, 255, 0.24); }
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      border-color: var(--border-subtle);
+    }
+    @media (hover: hover) {
+      .btn-ghost:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.24); }
+    }
+
+    .form-status {
+      font-size: 13px;
+      line-height: 1.45;
+      min-height: 18px;
+    }
+    .form-status.err { color: #fca5a5; }
+    .form-status.ok { color: var(--sol-green); }
+
+    .key-box {
+      background: #0A0A10;
+      border: 1px solid rgba(20, 241, 149, 0.4);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .key-box[hidden] { display: none; }
+    .key-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .key-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: var(--sol-green);
+      word-break: break-all;
+    }
+    .code-snippet {
+      background: #07070C;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text-secondary);
+      overflow-x: auto;
+      white-space: pre;
+      line-height: 1.5;
+    }
+
+    /* Section cards (Credit table & Usage checker) */
+    .section-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 768px) {
+      .section-card { padding: 20px; }
+    }
+    .section-card h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .section-card .sub {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+      line-height: 1.55;
+    }
+
+    /* Responsive table (Modern Web Guidance: semantic table + @container stacked cards) */
+    .table-wrapper {
+      overflow-x: auto;
+      max-inline-size: 100%;
+      container-type: inline-size;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      background: #0A0A10;
+    }
+    .credit-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13.5px;
+      text-align: left;
+      --label-1: "Endpoint";
+      --label-2: "x402 Price";
+      --label-3: "Credits";
+      --label-4: "Free (100/day)";
+      --label-5: "Pro (50k/mo)";
+    }
+    .credit-table caption {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .credit-table thead th {
+      position: sticky;
+      inset-block-start: 0;
+      background: #10101A;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+    .credit-table tbody th,
+    .credit-table tbody td {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      vertical-align: middle;
+    }
+    .credit-table tbody tr:last-child th,
+    .credit-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .credit-table tbody th {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      background: #0A0A10;
+    }
+    .credit-table .num {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--sol-green);
+      font-weight: 600;
+    }
+    .credit-table .muted-cell { color: var(--text-muted); }
+
+    @container (width < 600px) {
+      .credit-table,
+      .credit-table thead,
+      .credit-table tbody,
+      .credit-table tr,
+      .credit-table th,
+      .credit-table td {
+        display: block;
+      }
+      .credit-table thead { display: none; }
+      .credit-table tr {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+      .credit-table tr:last-child { border-bottom: none; }
+      .credit-table tbody th {
+        padding: 0 0 8px;
+        border: none;
+        font-size: 14px;
+      }
+      .credit-table tbody td {
+        padding: 4px 0;
+        border: none;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .credit-table td:nth-child(2)::before { content: var(--label-2); color: var(--text-muted); font-size: 12px; }
+      .credit-table td:nth-child(3)::before { content: var(--label-3); color: var(--text-muted); font-size: 12px; }
+      .credit-table td:nth-child(4)::before { content: var(--label-4); color: var(--text-muted); font-size: 12px; }
+      .credit-table td:nth-child(5)::before { content: var(--label-5); color: var(--text-muted); font-size: 12px; }
+    }
+
+    /* Usage checker row */
+    .usage-form {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+    @media (max-width: 768px) {
+      .usage-form { grid-template-columns: 1fr; }
+    }
+    .usage-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    @media (max-width: 768px) {
+      .usage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .stat-tile {
+      background: #0A0A10;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .stat-tile .k {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .stat-tile .v {
+      margin-top: 4px;
+      font-size: 18px;
+      font-weight: 700;
+      font-family: 'Space Grotesk', sans-serif;
+      color: var(--text-primary);
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    footer {
+      border-top: 1px solid var(--border-subtle);
+      padding: 32px 24px;
+      margin-top: 48px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    footer a { color: var(--sol-green); text-decoration: none; }
+    @media (hover: hover) { footer a:hover { text-decoration: underline; } }
+  </style>
+</head>
+<body>
+
+  <!-- Shared nav: the same markup on every page; only aria-current differs. test/mobile-layout.test.ts checks it. -->
+  <nav class="site-nav" aria-label="Main">
+    <div class="container">
+      <a href="/" class="nav-logo">SolEnrich<span>.agent</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><span></span><span></span><span></span></button>
+      <div class="nav-links" id="nav-links">
+        <a href="/#demo">Try It</a>
+        <a href="/#endpoints">Endpoints</a>
+        <a href="/#how-it-works">How it works</a>
+        <a href="/stonkfun">StonkFun</a>
+        <a href="/docs">Docs</a>
+        <a href="/pricing" aria-current="page">Pricing</a>
+        <a href="/verify">Verify</a>
+        <a href="/agent-card">Agent Card</a>
+      </div>
+      <div class="nav-status"><div class="dot"></div>LIVE ON MAINNET</div>
+    </div>
+  </nav>
+
+  <main class="container-main">
+    <header class="page-header">
+      <h1>Simple Pricing for Developers &amp; Autonomous Agents</h1>
+      <p class="lede">
+        Start building in 10 seconds with a Free Sandbox API key, scale with a credit-weighted Pro plan, or skip keys entirely and pay per call over x402 or Solana MPP sessions.
+      </p>
+      <div class="pill-strip">
+        <span><strong>1 credit = $0.001</strong></span>
+        <span>&middot;</span>
+        <span>53 endpoints &middot; 51 MCP tools</span>
+        <span>&middot;</span>
+        <span>Ed25519 signed receipts on every tier</span>
+      </div>
+    </header>
+
+    <section class="banner" id="checkout-reveal" hidden aria-live="polite">
+      <h2 id="reveal-title">Pro API Key Ready</h2>
+      <p id="reveal-desc">Copy and store your Pro key now. For security, this reveal window expires 15 minutes after checkout.</p>
+      <div class="key-box" id="reveal-key-box" hidden>
+        <div class="key-row">
+          <span class="key-value" id="reveal-key-value"></span>
+          <button type="button" class="btn btn-ghost" id="btn-copy-pro">Copy key</button>
+        </div>
+        <div class="code-snippet" id="reveal-snippet"></div>
+      </div>
+    </section>
+
+    <section class="plans-grid" aria-label="Pricing tiers">
+      <!-- Tier 1: Free Sandbox -->
+      <article class="plan-card">
+        <span class="plan-badge">Developer Sandbox</span>
+        <div class="plan-name">Free Key</div>
+        <div class="plan-price">
+          <span class="amount">$0</span>
+          <span class="period">/ forever</span>
+        </div>
+        <p class="plan-desc">
+          Test SolEnrich from curl, TypeScript, or Claude/Cursor MCP with no wallet setup required.
+        </p>
+        <ul class="plan-list">
+          <li><span><strong>100 credits / day</strong> (resets 00:00 UTC)</span></li>
+          <li><span>5 <code>due-diligence</code> or 50 <code>-light</code> calls daily</span></li>
+          <li><span>All endpoints priced &le; $0.05 (50 credits)</span></li>
+          <li><span>10 req/min burst &middot; Ed25519 provenance receipts</span></li>
+          <li><span>Works in <code>npm i solenrich</code> &amp; <code>npx solenrich mcp</code></span></li>
+        </ul>
+
+        <form id="free-key-form" novalidate>
+          <div class="field">
+            <label for="free-email">Work or dev email</label>
+            <span id="free-email-hint" class="hint">Format: you@example.com &middot; Instant key, 1 free key per email.</span>
+            <input
+              type="email"
+              id="free-email"
+              name="email"
+              required
+              autocomplete="email"
+              placeholder="dev@yourdomain.com"
+              aria-describedby="free-email-hint"
+              data-error="free-email-error"
+            >
+            <div id="free-email-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter an email address in the format you@example.com.
+            </div>
+          </div>
+          <div style="margin-top: 12px;">
+            <button type="submit" class="btn btn-secondary" id="btn-free-submit">Get Instant Free Key</button>
+          </div>
+          <p class="form-status" id="free-status" role="status" aria-live="polite" style="margin-top: 8px;"></p>
+        </form>
+
+        <div class="key-box" id="free-key-box" hidden>
+          <div class="key-row">
+            <span class="key-value" id="free-key-value"></span>
+            <button type="button" class="btn btn-ghost" id="btn-copy-free">Copy key</button>
+          </div>
+          <div class="code-snippet" id="free-snippet"></div>
+        </div>
+      </article>
+
+      <!-- Tier 2: Pro -->
+      <article class="plan-card plan-featured">
+        <span class="plan-badge">Best Value for Builders</span>
+        <div class="plan-name">Pro API Key</div>
+        <div class="plan-price">
+          <span class="amount">$39</span>
+          <span class="period">/ month</span>
+        </div>
+        <p class="plan-desc">
+          Predictable monthly billing for trading bots, dashboards, and teams shipping production Solana agents.
+        </p>
+        <ul class="plan-list">
+          <li><span><strong>50,000 credits / month</strong> ($50 face value — 22% savings)</span></li>
+          <li><span><strong>All 53 endpoints</strong> unlocked (incl. <code>smart-money-flow</code> &amp; <code>trenches-scan</code>)</span></li>
+          <li><span><strong>Position Guard SSE</strong> (<code>/streams/position-watch</code>) included</span></li>
+          <li><span>120 req/min burst &middot; Ed25519 provenance receipts</span></li>
+          <li><span>Self-serve Stripe billing &amp; instant key provisioning</span></li>
+        </ul>
+
+        <form id="pro-checkout-form" novalidate>
+          <div class="field">
+            <label for="pro-email">Receipt email <span style="color: var(--text-muted); font-weight: 400;">(optional)</span></label>
+            <span id="pro-email-hint" class="hint">Pre-fills Stripe Checkout for faster signup.</span>
+            <input
+              type="email"
+              id="pro-email"
+              name="email"
+              autocomplete="email"
+              placeholder="team@yourdomain.com"
+              aria-describedby="pro-email-hint"
+              data-error="pro-email-error"
+            >
+            <div id="pro-email-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter a valid email address or leave blank.
+            </div>
+          </div>
+          <div style="margin-top: 12px;">
+            <button type="submit" class="btn btn-primary" id="btn-pro-checkout">Upgrade to Pro — $39/mo</button>
+          </div>
+          <p class="form-status" id="pro-status" role="status" aria-live="polite" style="margin-top: 8px;"></p>
+        </form>
+      </article>
+
+      <!-- Tier 3: Autonomous Agent (x402 / MPP) -->
+      <article class="plan-card">
+        <span class="plan-badge">Keyless Agent Rail</span>
+        <div class="plan-name">Pay-Per-Call</div>
+        <div class="plan-price">
+          <span class="amount">$0.001</span>
+          <span class="period">/ call+</span>
+        </div>
+        <p class="plan-desc">
+          Zero signup, zero API keys, zero monthly caps. Autonomous agents pay exact USDC per call or open a session channel.
+        </p>
+        <ul class="plan-list">
+          <li><span><strong>x402 v2</strong> on Solana USDC (fee payer covered) &amp; Base USDC</span></li>
+          <li><span><strong>Solana MPP Sessions</strong> (<code>@solana/mpp</code>) for sub-100ms loops</span></li>
+          <li><span>Metered Position Guard SSE ($0.002 open + $0.001/tick)</span></li>
+          <li><span>Full machine discovery (<code>/.well-known/x402</code>, <code>/llms.txt</code>, <code>/mcp</code>)</span></li>
+          <li><span>Pre-sign SpendGuard caps built into <code>npm i solenrich</code></span></li>
+        </ul>
+
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <a href="/docs" class="btn btn-ghost" style="width: 100%;">Read x402 &amp; MCP Docs</a>
+          <a href="/verify" class="btn btn-ghost" style="width: 100%;">Verify a Live Receipt</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- Credit mapping table -->
+    <section class="section-card">
+      <h2 id="credit-table-caption">Credit Cost Reference (1 credit = $0.001)</h2>
+      <p class="sub">
+        Every endpoint costs its exact pay-per-call price in credits, so lightweight checks stretch dramatically further while heavy multi-RPC intelligence stays sustainably metered.
+      </p>
+      <div tabindex="0" role="region" aria-labelledby="credit-table-caption" class="table-wrapper">
+        <table class="credit-table">
+          <caption>SolEnrich endpoint credit costs by tier</caption>
+          <thead>
+            <tr>
+              <th scope="col">Endpoint</th>
+              <th scope="col">x402 Price</th>
+              <th scope="col">Credits</th>
+              <th scope="col">Free (100/day)</th>
+              <th scope="col">Pro (50,000/mo)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">stonk-pairs</th>
+              <td>Free</td>
+              <td class="num">0</td>
+              <td>Unlimited</td>
+              <td>Unlimited</td>
+            </tr>
+            <tr>
+              <th scope="row">parse-transaction</th>
+              <td>$0.001</td>
+              <td class="num">1</td>
+              <td>100 / day</td>
+              <td>50,000 / mo</td>
+            </tr>
+            <tr>
+              <th scope="row">enrich-token-light / enrich-wallet-light</th>
+              <td>$0.002</td>
+              <td class="num">2</td>
+              <td>50 / day</td>
+              <td>25,000 / mo</td>
+            </tr>
+            <tr>
+              <th scope="row">whale-watch / protocol-profile</th>
+              <td>$0.008</td>
+              <td class="num">8</td>
+              <td>12 / day</td>
+              <td>6,250 / mo</td>
+            </tr>
+            <tr>
+              <th scope="row">perps-cross-venue-funding / xstock-basis</th>
+              <td>$0.015</td>
+              <td class="num">15</td>
+              <td>6 / day</td>
+              <td>3,333 / mo</td>
+            </tr>
+            <tr>
+              <th scope="row">due-diligence / perps-venue-comparison</th>
+              <td>$0.020</td>
+              <td class="num">20</td>
+              <td>5 / day</td>
+              <td>2,500 / mo</td>
+            </tr>
+            <tr>
+              <th scope="row">exit-signal / runner-scan</th>
+              <td>$0.040</td>
+              <td class="num">40</td>
+              <td>2 / day</td>
+              <td>1,250 / mo</td>
+            </tr>
+            <tr>
+              <th scope="row">smart-money-flow</th>
+              <td>$0.100</td>
+              <td class="num">100</td>
+              <td class="muted-cell">Pro or x402</td>
+              <td>500 / mo</td>
+            </tr>
+            <tr>
+              <th scope="row">POST /streams/position-watch (SSE)</th>
+              <td>MPP session</td>
+              <td class="num">10 / stream</td>
+              <td class="muted-cell">Pro or MPP</td>
+              <td>5,000 streams / mo</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Usage & Billing Portal Checker -->
+    <section class="section-card">
+      <h2>Check Key Usage or Manage Subscription</h2>
+      <p class="sub">
+        Paste an existing <code>sl_free_…</code> or <code>sl_pro_…</code> key to inspect remaining credits, reset time, or open your Stripe Billing Portal.
+      </p>
+      <form id="usage-form" class="usage-form" novalidate>
+        <div class="field">
+          <label for="usage-key-input">SolEnrich API Key</label>
+          <span id="usage-key-hint" class="hint">Sent directly to api.solenrich.com/keys/usage (never stored in your browser).</span>
+          <input
+            type="text"
+            id="usage-key-input"
+            name="api_key"
+            required
+            autocomplete="off"
+            placeholder="sl_free_... or sl_pro_..."
+            aria-describedby="usage-key-hint"
+            data-error="usage-key-error"
+          >
+          <div id="usage-key-error" class="error-msg">
+            <span role="img" aria-label="Error">!</span> Paste a SolEnrich API key starting with sl_free_ or sl_pro_.
+          </div>
+        </div>
+        <button type="submit" class="btn btn-ghost" id="btn-check-usage">Check Usage</button>
+      </form>
+      <p class="form-status" id="usage-status" role="status" aria-live="polite" style="margin-top: 10px;"></p>
+
+      <div id="usage-result" hidden>
+        <div class="usage-grid">
+          <div class="stat-tile">
+            <div class="k">Plan</div>
+            <div class="v" id="u-plan">—</div>
+          </div>
+          <div class="stat-tile">
+            <div class="k">Remaining Credits</div>
+            <div class="v" id="u-rem" style="color: var(--sol-green);">—</div>
+          </div>
+          <div class="stat-tile">
+            <div class="k">Used / Limit</div>
+            <div class="v" id="u-used">—</div>
+          </div>
+          <div class="stat-tile">
+            <div class="k">Resets (UTC)</div>
+            <div class="v" id="u-reset" style="font-size: 14px;">—</div>
+          </div>
+        </div>
+        <div id="portal-row" hidden style="margin-top: 14px;">
+          <button type="button" class="btn btn-ghost" id="btn-portal">Manage Stripe Subscription</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      SolEnrich &middot; <a href="/">Home</a> &middot; <a href="/docs">Docs</a> &middot; <a href="/verify">Verify</a> &middot; <a href="https://github.com/0xSardius/solenrich" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://www.npmjs.com/package/solenrich" target="_blank" rel="noopener">npm</a>
+    </p>
+  </footer>
+
+  <script src="/site.js" defer></script>
+  <script>
+    (function () {
+      const API = 'https://api.solenrich.com';
+
+      // Consistent ARIA sync for :user-invalid (Modern Web Guidance)
+      const linkError = (el, shown) => {
+        const errorId = el.dataset.error;
+        if (!errorId) return;
+        const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== errorId);
+        if (shown) ids.push(errorId);
+        if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+        else el.removeAttribute('aria-describedby');
+      };
+      const syncAria = (el) => {
+        if (!el || !el.matches || !el.matches('input, select, textarea')) return;
+        const invalid = el.matches(':user-invalid');
+        el.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+        linkError(el, invalid);
+      };
+      document.querySelectorAll('input').forEach((el) => el.setAttribute('aria-invalid', 'false'));
+      document.addEventListener('blur', (e) => syncAria(e.target), true);
+      document.addEventListener('input', (e) => syncAria(e.target), true);
+
+      function makeSnippet(key) {
+        return (
+          `curl -X POST ${API}/entrypoints/due-diligence/invoke \\\n` +
+          `  -H "Content-Type: application/json" \\\n` +
+          `  -H "X-API-Key: ${key}" \\\n` +
+          `  -d '{"mint":"So11111111111111111111111111111111111111112","format":"llm"}'`
+        );
+      }
+
+      async function copyText(text, btn) {
+        const orig = btn.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied!';
+        } catch {
+          btn.textContent = 'Select & copy';
+        }
+        setTimeout(() => { btn.textContent = orig; }, 1800);
+      }
+
+      // 1. Free Sandbox Key signup
+      const freeForm = document.getElementById('free-key-form');
+      const freeEmailEl = document.getElementById('free-email');
+      const freeBtn = document.getElementById('btn-free-submit');
+      const freeStatus = document.getElementById('free-status');
+      const freeKeyBox = document.getElementById('free-key-box');
+      const freeKeyValue = document.getElementById('free-key-value');
+      const freeSnippet = document.getElementById('free-snippet');
+      const copyFreeBtn = document.getElementById('btn-copy-free');
+
+      freeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!freeEmailEl.checkValidity()) {
+          freeEmailEl.focus();
+          syncAria(freeEmailEl);
+          return;
+        }
+        freeBtn.disabled = true;
+        freeStatus.className = 'form-status';
+        freeStatus.textContent = 'Issuing Free Sandbox key…';
+        try {
+          const res = await fetch(`${API}/keys/free`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: freeEmailEl.value.trim() }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            freeStatus.className = 'form-status err';
+            freeStatus.textContent = data.message || data.error || `Request failed (${res.status})`;
+            return;
+          }
+          freeStatus.className = 'form-status ok';
+          freeStatus.textContent = 'Key created — save it now (cannot be displayed again).';
+          freeKeyValue.textContent = data.api_key;
+          freeSnippet.textContent = makeSnippet(data.api_key);
+          freeKeyBox.hidden = false;
+        } catch (err) {
+          freeStatus.className = 'form-status err';
+          freeStatus.textContent = 'Network error reaching api.solenrich.com. Please try again.';
+        } finally {
+          freeBtn.disabled = false;
+        }
+      });
+
+      copyFreeBtn.addEventListener('click', () => copyText(freeKeyValue.textContent, copyFreeBtn));
+
+      // 2. Pro Stripe Checkout status & flow
+      const proForm = document.getElementById('pro-checkout-form');
+      const proEmailEl = document.getElementById('pro-email');
+      const proBtn = document.getElementById('btn-pro-checkout');
+      const proStatus = document.getElementById('pro-status');
+      let billingState = { stripe_checkout_enabled: false, stripe_payment_link: null };
+
+      async function loadBillingStatus() {
+        try {
+          const res = await fetch(`${API}/billing/status`);
+          if (!res.ok) return;
+          billingState = await res.json();
+          if (!billingState.stripe_checkout_enabled && !billingState.stripe_payment_link) {
+            proBtn.textContent = 'Pro Stripe Checkout — Coming Live';
+            proStatus.textContent = 'Start with a Free Sandbox key or keyless x402/MPP today while Stripe finishes activation.';
+          }
+        } catch { /* ignore */ }
+      }
+      loadBillingStatus();
+
+      proForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (proEmailEl.value.trim() && !proEmailEl.checkValidity()) {
+          proEmailEl.focus();
+          syncAria(proEmailEl);
+          return;
+        }
+        if (!billingState.stripe_checkout_enabled && billingState.stripe_payment_link) {
+          window.location.href = billingState.stripe_payment_link;
+          return;
+        }
+        if (!billingState.stripe_checkout_enabled) {
+          proStatus.className = 'form-status';
+          proStatus.textContent = 'Stripe checkout is activating soon — grab a Free Key on the left or pay per call with x402 right now.';
+          return;
+        }
+        proBtn.disabled = true;
+        proStatus.className = 'form-status';
+        proStatus.textContent = 'Opening Stripe Checkout…';
+        try {
+          const res = await fetch(`${API}/billing/checkout`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: proEmailEl.value.trim() || undefined }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.url) {
+            proStatus.className = 'form-status err';
+            proStatus.textContent = data.error || `Checkout failed (${res.status})`;
+            proBtn.disabled = false;
+            return;
+          }
+          window.location.href = data.url;
+        } catch {
+          proStatus.className = 'form-status err';
+          proStatus.textContent = 'Network error opening Stripe Checkout. Please try again.';
+          proBtn.disabled = false;
+        }
+      });
+
+      // 3. Post-Stripe Checkout key reveal (?session_id=cs_...)
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = params.get('session_id');
+      const canceled = params.get('canceled');
+      const revealBanner = document.getElementById('checkout-reveal');
+      const revealTitle = document.getElementById('reveal-title');
+      const revealDesc = document.getElementById('reveal-desc');
+      const revealKeyBox = document.getElementById('reveal-key-box');
+      const revealKeyValue = document.getElementById('reveal-key-value');
+      const revealSnippet = document.getElementById('reveal-snippet');
+      const copyProBtn = document.getElementById('btn-copy-pro');
+
+      copyProBtn.addEventListener('click', () => copyText(revealKeyValue.textContent, copyProBtn));
+
+      async function pollReveal(sid, attempt) {
+        try {
+          const res = await fetch(`${API}/billing/reveal?session_id=${encodeURIComponent(sid)}`);
+          if (res.ok) {
+            const data = await res.json();
+            revealTitle.textContent = 'Welcome to SolEnrich Pro — Your API Key Is Ready';
+            revealDesc.textContent = `50,000 monthly credits activated (${data.prefix}…). Copy and save your key now — this reveal window expires in 15 minutes.`;
+            revealKeyValue.textContent = data.api_key;
+            revealSnippet.textContent = makeSnippet(data.api_key);
+            revealKeyBox.hidden = false;
+            return;
+          }
+          if (res.status === 404 && attempt < 8) {
+            revealDesc.textContent = 'Finalizing your Stripe subscription and minting your Pro key…';
+            setTimeout(() => pollReveal(sid, attempt + 1), 1800);
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          revealBanner.classList.add('banner-warn');
+          revealTitle.textContent = 'Pro Key Reveal Unavailable';
+          revealDesc.textContent = data.error || 'Reveal window expired or session not found.';
+        } catch {
+          if (attempt < 5) setTimeout(() => pollReveal(sid, attempt + 1), 2000);
+        }
+      }
+
+      if (sessionId) {
+        revealBanner.hidden = false;
+        revealTitle.textContent = 'Provisioning Your Pro API Key…';
+        revealDesc.textContent = 'Waiting for Stripe confirmation…';
+        pollReveal(sessionId, 0);
+      } else if (canceled) {
+        revealBanner.hidden = false;
+        revealBanner.classList.add('banner-warn');
+        revealTitle.textContent = 'Checkout Canceled';
+        revealDesc.textContent = 'No charge was made. You can start with a Free Sandbox key or pay per call with x402 anytime.';
+      }
+
+      // 4. Key Usage & Billing Portal checker
+      const usageForm = document.getElementById('usage-form');
+      const usageKeyInput = document.getElementById('usage-key-input');
+      const usageStatus = document.getElementById('usage-status');
+      const usageResult = document.getElementById('usage-result');
+      const portalRow = document.getElementById('portal-row');
+      const portalBtn = document.getElementById('btn-portal');
+      let lastCheckedKey = '';
+
+      usageForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const key = usageKeyInput.value.trim();
+        if (!key) {
+          usageKeyInput.focus();
+          syncAria(usageKeyInput);
+          return;
+        }
+        usageStatus.className = 'form-status';
+        usageStatus.textContent = 'Checking usage…';
+        usageResult.hidden = true;
+        portalRow.hidden = true;
+        try {
+          const res = await fetch(`${API}/keys/usage`, {
+            headers: { 'X-API-Key': key },
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            usageStatus.className = 'form-status err';
+            usageStatus.textContent = data.message || data.error || `Lookup failed (${res.status})`;
+            return;
+          }
+          lastCheckedKey = key;
+          usageStatus.className = 'form-status ok';
+          usageStatus.textContent = `Key ${data.prefix}… (${data.status})`;
+          document.getElementById('u-plan').textContent = data.plan_label || data.plan;
+          document.getElementById('u-rem').textContent = Number(data.credits_remaining).toLocaleString();
+          document.getElementById('u-used').textContent = `${Number(data.credits_used).toLocaleString()} / ${Number(data.credits_limit).toLocaleString()}`;
+          document.getElementById('u-reset').textContent = data.resets_at ? data.resets_at.replace('T', ' ').slice(0, 16) : '—';
+          usageResult.hidden = false;
+          portalRow.hidden = !data.has_stripe_billing;
+        } catch {
+          usageStatus.className = 'form-status err';
+          usageStatus.textContent = 'Network error checking key usage.';
+        }
+      });
+
+      portalBtn.addEventListener('click', async () => {
+        if (!lastCheckedKey) return;
+        portalBtn.disabled = true;
+        try {
+          const res = await fetch(`${API}/billing/portal`, {
+            method: 'POST',
+            headers: { 'X-API-Key': lastCheckedKey },
+          });
+          const data = await res.json();
+          if (res.ok && data.url) {
+            window.location.href = data.url;
+            return;
+          }
+          usageStatus.className = 'form-status err';
+          usageStatus.textContent = data.error || 'Could not open Stripe Billing Portal.';
+        } catch {
+          usageStatus.className = 'form-status err';
+          usageStatus.textContent = 'Network error opening Stripe Billing Portal.';
+        } finally {
+          portalBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
